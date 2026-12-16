@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Cinzel:wght@500;600;700&display=swap');
+:root{color-scheme:dark;--bg:#0b0e19;--panel:#151a2b;--panel2:#1c2338;--line:#303954;--gold:#d9b879;--muted:#9aa5bd;--text:#f1f2f8;--blue:#80b8e8;--red:#e58a8a;--green:#9ac9a6}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -15%,#27304d 0%,var(--bg) 55%);color:var(--text);font-family:'Noto Sans TC',sans-serif;min-height:100vh}
+button{font:inherit}
+.app-shell{width:min(100%,820px);margin:auto;padding:0 16px 28px}
+.topbar{height:76px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff12}
+.brand-mark{width:42px;height:42px;border:1px solid #bda16b88;border-radius:13px;display:grid;place-items:center;color:var(--gold);font-size:26px;background:#d9b87912}
+.brand-copy{flex:1}.eyebrow{font-family:'Cinzel',serif;letter-spacing:2px;font-size:10px;color:var(--gold)}
+h1,h2,p{margin:0}h1{font-size:19px;letter-spacing:2px}h2{font-size:17px;font-weight:700}
+.version,.hint,.field-note{font-size:11px;color:var(--muted)}
+.panel{background:linear-gradient(145deg,#1a2033ee,#111625f5);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #0003}
+.intro{margin:18px 0 12px;padding:19px 20px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;position:relative}
+.intro h2{font-size:20px;margin:7px 0}.intro p{font-size:12px;color:#b6bfd0;line-height:1.7;max-width:510px}
+.chapter-glyph{font-size:76px;color:#d9b87955;padding:0 12px}
+.status-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.status-card{background:#171d2d;border:1px solid #303954;border-radius:12px;padding:10px 12px;min-width:0}
+.status-card span{display:block;color:var(--muted);font-size:10px}.status-card strong{display:block;margin-top:3px;font-size:21px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.status-card small{font-size:11px;color:var(--muted)}
+.battlefield{padding:16px 14px;margin-bottom:12px}
+.field-heading,.section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field-heading h2{margin-top:3px}.side-label{font:10px 'Cinzel',serif;letter-spacing:2px}.enemy-label{color:var(--red)}.ally-label{color:var(--blue)}
+.unit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 15px;min-height:92px}
+.unit-card{border:1px solid #46516d;border-radius:12px;padding:10px 9px;background:linear-gradient(160deg,#252d45,#171d2e);position:relative;overflow:hidden;min-width:0}
+.unit-card.enemy{border-color:#754d59;background:linear-gradient(160deg,#3a2634,#1d1b2b)}
+.unit-top{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.unit-icon{font-size:25px;line-height:1.2}.unit-speed{font-size:10px;color:var(--gold);white-space:nowrap}
+.unit-name{font-size:12px;font-weight:700;margin:6px 0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unit-stats{display:flex;justify-content:space-between;font-size:10px;color:#c1c9d8}
+.hp-track{height:5px;background:#080b13;border-radius:10px;overflow:hidden;margin-top:7px}.hp-fill{height:100%;background:linear-gradient(90deg,#b34f62,#e58a8a);transition:width .25s}.ally .hp-fill{background:linear-gradient(90deg,#4b8cb7,#8cc7e9)}
+.field-divider{height:1px;background:linear-gradient(90deg,transparent,#8d7950,transparent);text-align:center;margin:5px 0 15px}.field-divider span{position:relative;top:-9px;padding:0 12px;background:#151a2b;color:var(--gold);font-size:10px;letter-spacing:2px}
+.empty-field{grid-column:1/-1;display:grid;place-items:center;border:1px dashed #39445d;border-radius:12px;color:#75819a;font-size:12px;min-height:82px}
+.summon-panel{padding:16px 14px;margin-bottom:12px}.section-heading{margin-bottom:12px}.section-heading h2{margin-top:3px}
+.hand-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.summon-card{background:linear-gradient(160deg,#242d46,#151b2c);border:1px solid #52617d;border-radius:12px;padding:11px 9px;text-align:left;color:var(--text);cursor:pointer;min-width:0;transition:transform .15s,border-color .15s}
+.summon-card:active{transform:scale(.97)}.summon-card:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.5)}
+.card-art{height:56px;display:grid;place-items:center;font-size:36px;background:radial-gradient(circle,#d9b87922,transparent 70%);border-radius:8px}
+.card-name{font-size:12px;font-weight:700;margin:7px 0 3px}.card-cost{font-size:10px;color:var(--gold)}.card-desc{font-size:10px;color:var(--muted);line-height:1.5;margin-top:5px;min-height:30px}
+.action-row{display:grid;grid-template-columns:1fr auto;gap:9px;margin:12px 0 18px}
+.primary-button,.secondary-button{border-radius:12px;padding:14px 18px;font-weight:700;cursor:pointer}
+.primary-button{border:1px solid #f0d49a;background:linear-gradient(120deg,#d8b879,#a9834c);color:#191725;box-shadow:0 5px 18px #b68b4c25}
+.primary-button span{margin-left:8px}.secondary-button{background:#1b2234;border:1px solid #3b4762;color:#d4dbea}
+button:focus-visible{outline:2px solid #f4d79c;outline-offset:3px}
+.log-panel{padding:15px}.battle-log{margin:0;padding:0;list-style:none;max-height:180px;overflow:auto}.battle-log li{font-size:11px;color:#b9c2d2;padding:7px 2px;border-bottom:1px solid #ffffff0d;line-height:1.5}.battle-log li:first-child{color:#f0d49a}.log-time{color:#77839d;margin-right:7px}
+footer{text-align:center;color:#66728b;font:10px 'Cinzel',serif;letter-spacing:1.5px;padding:20px 0}
+.result-overlay{position:fixed;inset:0;background:#070913d9;display:grid;place-items:center;padding:20px;z-index:5}.result-overlay.hidden{display:none}
+.result-card{width:min(100%,360px);text-align:center;padding:30px 24px;background:linear-gradient(145deg,#252d45,#111625);border:1px solid #8d7950;border-radius:20px;box-shadow:0 20px 80px #0009}
+.result-sigil{font-size:44px;color:var(--gold);margin-bottom:8px}.result-card h2{font-size:25px;margin:8px 0}.result-card p{font-size:13px;color:#b8c1d2;margin:0 0 20px}
+@media(min-width:600px){.app-shell{padding-inline:24px}.battlefield{padding:20px}.unit-grid{gap:12px}.unit-card{padding:13px}.unit-icon{font-size:30px}.unit-name{font-size:14px}.summon-card{padding:13px}.card-art{height:70px;font-size:44px}}
+@media(max-width:380px){.app-shell{padding-inline:10px}.status-card{padding:8px}.status-card strong{font-size:18px}.hint{font-size:9px}.unit-grid,.hand-grid{gap:6px}.unit-card{padding:8px 6px}.card-desc{font-size:9px}}
