@@ -48,3 +48,6 @@
 ## 授權
 
 本專案程式碼採 MIT License。遊戲名稱、世界觀、角色與美術素材仍以專案實際聲明為準。
+
+## 部署狀態
+GitHub Pages 使用 GitHub Actions 部署；每次更新 main 分支會自動重新部署。
