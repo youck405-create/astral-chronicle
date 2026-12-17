@@ -22,6 +22,11 @@ with sync_playwright() as pw:
     errors=[]
     def page():
         p=browser.new_page(viewport={'width':360,'height':780},is_mobile=True,has_touch=True,reduced_motion='reduce')
+        p.add_init_script('''window.sent=[];
+            const send=RTCDataChannel.prototype.send;
+            RTCDataChannel.prototype.send=function(data){
+                window.sent.push(JSON.parse(data));return send.call(this,data);
+            }''')
         p.on('pageerror',lambda err:errors.append(str(err)))
         p.set_default_timeout(9500)
         if local:
@@ -49,12 +54,17 @@ with sync_playwright() as pw:
         assert not p.locator('#deck').count() and not p.locator('#reset').is_enabled()
         tap(p,'#rate');tap(p,'#rate')
     assert b.locator('#go').is_disabled()
+    for p in (a,b):
+        assert p.evaluate("sent[0].type==='hello'&&!('support' in sent[0])&&sent.length===1")
     print('connected',flush=True)
     def wait(p,text):
         p.wait_for_function("text=>document.getElementById('chapter').textContent===text",arg=text)
     tap(a,'[data-card=oracle]');do(a,'fund');do(a,'summon','oracle,8');tap(a,'#go')
     wait(b,'我方部署')
     assert b.locator('#enemy .unit').count()==1
+    tap(b,'#enemyInfo');do(b,'foeUnit','1')
+    assert '支援技能' not in b.locator('.book').inner_text()
+    tap(b,'#close')
     tap(b,'#go')
     wait(a,'我方行動')
     do(a,'direct')
@@ -62,6 +72,12 @@ with sync_playwright() as pw:
     assert '5 LP' in b.locator('#army').inner_text()
     assert b.locator('#slots .spent').count()==1
     assert b.locator('#slots .next').inner_text().endswith('神佑')
+    assert b.evaluate("sent.filter(m=>m.type==='effect').length===1")
+    tap(a,'#note')
+    assert a.locator('#content .item').count()==5
+    tap(a,'#close');tap(a,'#log')
+    assert '星泉' not in a.locator('#content').inner_text()
+    tap(a,'#close')
     tap(b,'[data-card=oracle]');do(b,'fund');do(b,'summon','oracle,1');tap(b,'#go')
     wait(a,'我方部署');tap(a,'#go')
     for i in range(2):

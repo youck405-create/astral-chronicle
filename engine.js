@@ -117,12 +117,12 @@
   preset('蒼晶騎陣','晶騎士以零費指定攻擊集火，流風搶先手。','cavalier frost mage stop sage aurora wind','shock slow flame supply rush');
   preset('幽海冥船','提督延遲敵軍，回溯送回牌庫，分解殘血敵人。','frost admiral return break tide sage','slow supply drain rush shock');
   preset('凝時法陣','群體時停爭取兩回合，蓄力部署提督與霜焰龍槍。','sage stop mage admiral wyrm wind','supply slow rush bastion flame');
-  preset('異界旅團','無陣營英雄支援混色隊伍。無陣營單位同名限一，倒下不可復活。','mech owl gun whale twilight phoenix veil fiend aurora wyrm','supply flame rush bastion pulse');
+  preset('異界旅團','無陣營英雄支援混色隊伍。同名英雄可帶 3 張，在場限一。無陣營英雄只能重召。','mech owl gun whale twilight phoenix veil fiend aurora wyrm','supply flame rush bastion pulse');
   const validDeck=d=>Array.isArray(d)&&d.length===15&&d.every(id=>Object.hasOwn(cards,id)&&cards[id].cost&&d.filter(x=>x===id).length<=3)&&d.some(id=>!cards[id].spell);
   const validSupport=d=>Array.isArray(d)&&d.length===5&&new Set(d).size===5&&d.every(id=>Object.hasOwn(supports,id));
   const colors=Object.keys(factions);
   const groups={...factions,
-    free:['無陣營','無','全為英雄，只付 SP。同名英雄在場限一，死亡直接入墓，不可復活。'],
+    free:['無陣營','無','全為英雄，只付 SP。同名英雄在場限一，死亡直接入墓，不可復活，可用另一張同名牌重召。'],
     dual:['混色卡','雙','兩個陣營都須達標，並同時享有兩種屬性的效果。']};
   const requirements={
     owl:{},mech:{},gun:{},whale:{},
@@ -179,22 +179,22 @@
   });
   const timing={
     titan:['guard','riposte','volley'],judge:['drain','heal','bind'],
-    duchess:['drain','charge','feast'],lycan:['rush','riposte','burst'],doll:['clone','drain','mend'],
-    chief:['guard','charge','promote'],raider:['brood','riposte','smash'],cap:['guard','heal','mend'],
-    cavalier:['rush','slow','aim'],admiral:['drain','charge','volley'],
-    sprite:['rush','charge','burst'], knight:['guard','riposte','smash'],
-    mage:['rush','slow','volley'], cleric:['repair','heal','mend'],
-    archer:['drain','charge','smash'], lancer:['rally','riposte','burst'],
-    marshal:['guard','heal','mend'], oracle:['repair','heal','focus'],
-    witch:['drain','drain','lock'], reaper:['guard','charge','smash'],
-    spy:['rush','drain','bind'], lion:['guard','riposte','burst'],
-    fang:['rally','charge','smash'], tide:['rush','slow','volley'],
-    sage:['rally','charge','focus'], frost:['guard','slow','bind'],
+    duchess:['drain','charge','feast'],lycan:['rush','riposte','burst'],doll:['clone',null,null],
+    chief:['guard','charge','promote'],raider:['brood',null,'smash'],cap:[null,'heal','mend'],
+    cavalier:[null,'slow','aim'],admiral:['drain','charge','volley'],
+    sprite:['rush',null,null], knight:['guard','riposte',null],
+    mage:['rush','slow','volley'], cleric:[null,'heal','mend'],
+    archer:[null,'charge','smash'], lancer:[null,null,'burst'],
+    marshal:['guard',null,null], oracle:['repair','heal','focus'],
+    witch:[null,'drain','lock'], reaper:[null,null,null],
+    spy:['rush','drain',null], lion:['guard','riposte','burst'],
+    fang:[null,'charge',null], tide:['rush','slow',null],
+    sage:['rally','charge','focus'], frost:[null,null,'bind'],
     owl:['rush','charge','focus'], mech:['guard','riposte','smash'],
     gun:['rally','charge','volley'], whale:['repair','heal','mend'],
-    twilight:['guard','drain','smash'], phoenix:['rally','heal','burst'],
-    aurora:['repair','slow','mend'], fiend:['drain','riposte','burst'],
-    veil:['rush','drain','bind'], wyrm:['rally','slow','volley']
+    twilight:['guard','drain','smash'], phoenix:['rally',null,'burst'],
+    aurora:['repair','slow','mend'], fiend:[null,'riposte',null],
+    veil:[null,'drain','bind'], wyrm:[null,'slow','volley']
   };
   const heroSkills={
     titan:'sunrise',judge:'repair',duchess:'lunar',lycan:'rush',chief:'banner',lion:'rally',
@@ -211,18 +211,18 @@
   const specials={
     cleric:{rebirth:true},phoenix:{rebirth:true},
     archer:{rider:true},cavalier:{rider:true},
-    titan:{recycle:1},fiend:{recycle:2}
+    titan:{recycle:1},fiend:{recycle:1}
   };
   for(const [id,skills] of Object.entries(timing)){
     const c=cards[id];
     c.need=requirements[id]||{[c.faction]:c.cost};
     c.colors=colors.filter(k=>c.need[k]);
     const [effect,react,active]=skills;
-    [c.trigger,c.react]=triggers[id]||[['riposte','slow'].includes(react)?'hit':'hurt',react];
-    c.active=active;
+    if(react)[c.trigger,c.react]=triggers[id]||[['riposte','slow'].includes(react)?'hit':'hurt',react];
+    if(active)c.active=active;
     c.hero=!!heroSkills[id];
     if(c.hero)c.open=heroSkills[id];
-    else c.entry=effect;
+    else if(effect)c.entry=effect;
     if(specials[id])c.special=specials[id];
     if(id==='judge'||id==='gun')c.position={axis:'cell',index:id==='judge'?4:7};
     if(id==='raider'||id==='admiral')c.position={axis:'column',index:1};
@@ -301,6 +301,8 @@
   function revival(s,u){
     const deck=u.side?s.pending:s.deck,sp=u.side?s.enemySP:s.sp;
     if(s.result||s.queue||!s.closed.includes(u)||u.round>=s.round)return '尚未到復活階段';
+    if(info(u).faction==='free')return '無陣營英雄只能重召';
+    if(heroConflict(s,u.id,u.side,u))return '同名英雄已在場';
     if(!deck.includes(u.id))return '牌庫沒有同名牌';
     if(sp<reviveCost(u))return '缺少 1 SP';
     return '';
@@ -336,6 +338,7 @@
     if(s.result||!s.pending.length)return;
     const id=s.pending[0],c=cards[id],level=c.cost||c.level;
     if(!c.spell&&occupied(s,1)>=9)return;
+    if(heroConflict(s,id,1)){s.pending.push(s.pending.shift());return;}
     const k=Object.keys(c.need)[0];
     const n=Math.min(s.enemySP,Math.max(0,level-s.enemyLevels[k]));
     s.enemyLevels[k]+=n;s.enemySP-=n;
@@ -356,7 +359,7 @@
     if(s.queue)return '行動階段無法出牌';
     if(s.played)return '本回合已出牌';
     if(!s.deck.includes(id))return '牌庫已用完此牌';
-    if(c.faction==='free'&&has(s,id))return '同名英雄已在場';
+    if(heroConflict(s,id,0))return '同名英雄已在場或待復活';
     if(!c.spell&&occupied(s,0)===9)return '九宮格已滿';
     if(c.spell&&c.aim!=='all'&&!spellTargets(s,id).length)return '沒有符合條件的目標';
     return '';
@@ -367,7 +370,10 @@
     s.deck.splice(s.deck.indexOf(id),1);
     s.played=id;
   }
-  const has=(s,id)=>living(s,0).some(u=>u.id===id);
+  function heroConflict(s,id,side,except){
+    if(!cards[id].hero)return false;
+    return living(s,side).some(u=>u.id===id)||s.closed.some(u=>u!==except&&u.side===side&&u.id===id);
+  }
   function escort(s,id,n){
     for(let i=0;i<n;i++){
       const cell=[1,0,2,4,3,5,7,6,8].find(k=>vacant(s,0,k));
@@ -432,7 +438,8 @@
   const deploy=summon;
   function spellTargets(s,id,side=0){
     const c=magic[id];
-    if(c.aim==='grave')return (side?s.enemyFallen:s.fallen).filter(v=>vacant(s,side,v.cell));
+    if(c.aim==='grave')return (side?s.enemyFallen:s.fallen).filter(v=>
+      info(v).faction!=='free'&&!heroConflict(s,v.id,side)&&vacant(s,side,v.cell));
     if(c.aim==='all')return [true];
     return living(s,1-side).filter(v=>id==='meteor'||(v.id!=='king'&&(id!=='break'||v.hp<=20)));
   }
@@ -607,7 +614,7 @@
   const activeTargets=(s,u)=>targets(s,u);
   function planSkill(s,uid,target=0){
     const u=living(s,0).find(x=>x.uid===uid);
-    if(!u||s.result||u.plan)return false;
+    if(!u||s.result||u.plan||!info(u).active)return false;
     const key=info(u).active, cost=actions[key][1];
     const available=activeTargets(s,u);
     if((key==='feast'&&(s.lp[0]<=1||occupied(s,0)>=9))||cost>s.sp||(targeted(key)&&!available.some(x=>x.uid===target))||
@@ -726,19 +733,19 @@
     }
     return {actor:u.uid,label:c.name+'・'+(tags.join('／')||'攻擊'),changes,shifted};
   }
-  // The allowance belongs to the player and card name, never to a spawned UID.
+  // A single allowance per player. Old saves may already have spent it under any name.
+  const recoveryUsed=(s,side)=>Object.values(s.recycled?.[side]||{}).some(n=>n>0);
   function recycle(s,u,emit){
-    const limit=u&&info(u).special?.recycle;
-    if(!limit||u.token)return;
+    if(!u||!info(u).special?.recycle||u.token||recoveryUsed(s,u.side))return;
     const {side,id}=u,deck=side?s.pending:s.deck,grave=s.grave[side],fallen=side?s.enemyFallen:s.fallen;
     s.recycled??=[{},{}];
-    const ledger=s.recycled[side],used=ledger[id]||0,idx=grave.lastIndexOf(id);
-    if(used>=limit||deck.includes(id)||idx<0)return;
+    const idx=grave.lastIndexOf(id);
+    if(deck.includes(id)||idx<0)return;
     grave.splice(idx,1);
     const retired=fallen?.findIndex(v=>v.uid===u.uid);
     if(retired>=0)fallen.splice(retired,1);
-    deck.push(id);ledger[id]=used+1;
-    emit({label:info(u).name+'・復甦 '+(used+1)+' / '+limit+' ・ 回到牌庫',changes:[]});
+    deck.push(id);s.recycled[side][id]=1;
+    emit({label:info(u).name+'・復甦 ・ 回到牌庫',changes:[]});
   }
   function settle(s,emit,losses=[],closedRound=s.round,returned=[]){
     function collect(){
@@ -769,6 +776,10 @@
       s.lp[side]--;s.lpHit[side]=s.round;
       const key=s.support[side][i],changes=[];
       let label=(side?'敵':'我')+'方 LP −1・';
+      if(s.pvp&&i<5&&key==null){
+        // Pause deterministic replay until this LP effect becomes public.
+        throw Object.assign(Error('等待支援結算'),{slot:i,owner:side});
+      }
       if(!key){
         s.result=side?'win':'loss';
         emit({label:label+why,changes,lp:true});break;
@@ -801,7 +812,7 @@
           }break;
         }
       }
-      emit({label:label+' ・ '+description,changes,lp:true});
+      emit({label:side&&!s.pvp?'敵方 LP −1':label+' ・ '+description,changes,lp:true});
       recycle(s,departed,emit);
       hurtResponses(s,changes,emit);
       do{collect();}while(s.units.some(u=>!u.hp));
@@ -885,7 +896,7 @@
   }
   const resolve=(s,random=Math.random)=>advance(s,null,random,true);
   const autoAttack=(s,random=Math.random)=>advance(s,null,random,'normal');
-  const api={conditions,reviveCost,autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
+  const api={recoveryUsed,conditions,reviveCost,autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
     factions,groups,colors,openings,reactions,actions,quote,total,invest,deploy,advance,revive,release,revival,down,occupied,
     activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,movePreview,undefended,restHP,
     setSpell,spellTargets,speed,attack,defense,order,moon,eclipse,targets,resolve};

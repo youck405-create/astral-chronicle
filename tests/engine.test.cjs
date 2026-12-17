@@ -20,9 +20,11 @@ test('13 loadouts all have 15+5, and complete skill and portrait data',()=>{
   assert.equal(G.unitIds.length,36);assert.equal(Object.keys(G.magic).length,10);
   for(const id of G.unitIds){
     const c=G.cards[id];
-    assert.equal(!!c.open,c.hero);assert.ok(G.conditions[c.trigger]);assert.equal(G.supports[c.support][2],id);
-    assert.ok(c.open?G.openings[c.open]&&!c.entry:G.entries[c.entry]);
-    assert.ok(G.actions[c.active]&&G.reactions[c.react]&&c.skill&&c.text);
+    assert.equal(!!c.open,c.hero);assert.ok(!c.react||G.conditions[c.trigger]);assert.equal(G.supports[c.support][2],id);
+    if(c.hero)assert.ok(G.openings[c.open]&&!c.entry&&c.active&&c.react);
+    else assert.ok(!c.open&&(!c.entry||G.entries[c.entry]));
+    assert.ok((!c.active||G.actions[c.active])&&(!c.react||G.reactions[c.react])&&c.skill&&c.text);
+    assert.equal(!!c.trigger,!!c.react);
   }
   assert.equal(new Set(Object.values(G.cards).map(c=>c.art)).size,52);
   assert.throws(()=>G.start(0,['knight']));

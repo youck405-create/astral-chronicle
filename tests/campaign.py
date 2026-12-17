@@ -92,7 +92,10 @@ with sync_playwright() as p:
     snap('reveal-both');wait()
     assert state()['round']==4 and state()['set']==[None,None] and state()['sp']==11
     assert state()['grave']==[['dawn'],['wind']]
-    tap('#note');assert '敵方' in a.locator('#content').inner_text()
+    tap('#note');assert a.locator('#heading').inner_text()=='我方支援' and a.locator('#content .item').count()==5
+    tap('#close');tap('#enemyInfo')
+    assert a.locator('.foeLevels span').count()==4
+    snap('enemyView')
     tap('#close')
     sample(12)
     tap('[data-card=mech]')

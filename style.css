@@ -35,7 +35,6 @@ header button,.head button{height:clamp(34px,8vw,40px);aspect-ratio:1;background
 .line::before{order:1;content:"";height:1px;background:linear-gradient(90deg,var(--tint),#ffffff36);flex:1;opacity:.65}
 .line span{order:2;font-weight:600;background:#07122aac;padding:2px 6px;border-radius:5px}
 .enemy{--tint:var(--foe)}.ally{--tint:var(--aid)}
-#warning.danger{color:#ffe4ae;background:#811c37}
 .field{display:flex;justify-content:center;gap:var(--gap);align-items:stretch;height:clamp(102px,17svh,186px);margin:5px 0}
 .field.ally{height:clamp(95px,15svh,174px)}
 .unit,.slot,.summon{min-width:0;position:relative;isolation:isolate;border-radius:9px;border:1px solid var(--tint);box-shadow:0 4px 10px #0006,inset 0 0 0 2px #162333;background:#111d32;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end}
@@ -217,7 +216,7 @@ p,.sub{color:#c2d0e7;font-size:14px;line-height:1.65}
 .art.extra::before{background-image:url(assets/empires.webp);background-size:500% 200%;width:max(103cqw,78cqh)}
 #stage{letter-spacing:.1em;font:600 12px system-ui}
 #army.night{color:#f5cdff;background:#471e68}
-main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(42px,6svh,62px) clamp(52px,7svh,75px) 25px minmax(141px,1fr) 56px minmax(141px,1fr) clamp(55px,7.8svh,78px) auto;min-height:0;height:100svh;max-height:1200px}
+main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(42px,6svh,62px) clamp(52px,7svh,75px) clamp(42px,5.7svh,54px) minmax(129px,1fr) 56px minmax(129px,1fr) clamp(55px,7.8svh,78px) auto;min-height:0;height:100svh;max-height:1200px}
 header,.title,.line{height:auto;min-height:0}
 .title h2{font-size:clamp(19px,3svh,27px)}
 .title button,.handbar button{min-height:32px;padding-block:4px}
@@ -285,7 +284,7 @@ header,.title,.line{height:auto;min-height:0}
  .summon .crest{width:18px;height:18px;font-size:11px}
 }
 @media(max-height:700px){
- main{grid-template-rows:40px 46px 21px minmax(115px,1fr) 49px minmax(115px,1fr) 48px auto}
+ main{grid-template-rows:40px 44px 39px minmax(106px,1fr) 47px minmax(106px,1fr) 48px auto}
  #hand{height:max(86px,14svh)}
  .track{min-height:22px}
  .token{width:20px}
@@ -359,7 +358,7 @@ header,.title,.line{height:auto;min-height:0}
 .rack{display:flex;gap:6px;min-width:0}
 #hand{flex:1;min-width:0}
 #hand .summon{flex-basis:max(74px,28%)}
-#foeSet{order:3;letter-spacing:0;font-size:11px;color:#c1bbeb;background:#130d32aa;border:1px solid #a491d57a;border-radius:5px;padding:2px 4px}
+#foeSet{letter-spacing:0;font-size:11px;color:#c1bbeb;background:#130d32aa;border:1px solid #a491d57a;border-radius:5px;padding:2px 4px}
 #foeSet.loaded{background:#58277a}
 #setZone,.closed,.turnFace{position:relative;isolation:isolate;overflow:hidden;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;background:linear-gradient(145deg,#27163fee,#0f1a3eee);border:1px solid #a08aca;color:#eed5ff}
 #setZone{width:18%;max-width:110px;font-size:clamp(11px,2.97vw,14px)}
@@ -441,3 +440,26 @@ header,.title,.line{height:auto;min-height:0}
 .commands .skillAction small{background:#fff4}
 #hand[inert] .commands{opacity:.52}
 @media(max-width:345px){.commands .primary:has(small) svg{display:none}}
+
+/* Public opposing-side information, separate from the player's support row. */
+.commands.basic>:first-child{grid-column:1/-1}
+#enemyInfo{display:grid;grid-template-columns:auto auto auto 1fr auto auto;gap:clamp(4px,1.8vw,14px);align-items:center;
+ padding:0 clamp(6px,2vw,14px);margin:1px 0 2px;line-height:1.15;white-space:nowrap;font-size:clamp(13px,3.65vw,18px);
+ background:linear-gradient(110deg,#501f35f7,#17162ff5 38%,#0b1730fa);border:1px solid #c4848c9c;border-radius:8px;
+ box-shadow:inset 3px 0 #eb8191;font-variant-numeric:tabular-nums}
+.foeTitle{font:bold 1em var(--serif);color:#ffbdba}
+#opponent{display:grid;gap:3px;color:#ffb1aa;font-size:1.1em}
+.pips{display:flex;gap:2px;min-width:3.1em}
+.pips i{background:#754456;height:4px;flex:1;border-radius:1px}
+.pips .lit{background:#ff938b;box-shadow:0 0 4px #ff63585e}
+#foeSP{color:#91edff;font-size:1.06em}
+#foeColors,.foeLevels,.foeFacts{display:flex;justify-content:space-evenly;align-items:center}
+#foeColors{border-inline:1px solid #f2d49d45}
+#foeColors span,.foeLevels span{color:var(--accent);font-weight:600}
+#foeColors b,.foeLevels b{padding-left:.15em}
+.foeLevels{margin-top:12px}
+.foeFacts b:first-child{color:var(--foe)}.foeFacts b:nth-child(2){color:var(--aid)}
+#enemyInfo.danger{border-color:#ff965b;box-shadow:inset 4px 0 #ff6759,0 0 12px #f56337a1}
+#enemyInfo.danger .foeTitle,.more{color:var(--gold)}
+.more{font:700 1.5em Georgia}
+@media(max-width:350px){#enemyInfo{gap:4px;font-size:12px;padding:0 5px}#foeSet{font-size:10px;padding:2px}}

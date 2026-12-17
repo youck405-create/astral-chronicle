@@ -44,6 +44,14 @@ with sync_playwright() as p:
           data.state=s;data.history=[];data.profile.rate=3;localStorage.setItem(key,JSON.stringify(data));
         }""",id)
         a.reload();tap('#begin');tap('#depart');do('stage',0)
+    scene('marshal')
+    assert a.locator('.commands button').count()==3
+    snap('marshal')
+    tap('#inspect')
+    assert a.locator('.book em').all_text_contents()==['支援技能','被動技能']
+    tap('#close');tap('#enemyInfo')
+    assert '迷途史萊姆' in a.locator('#content').inner_text()
+    snap('foeDetails');do('foeUnit','2');do('enemyInfo');tap('#close')
     scene('cleric');tap('[data-closed="1"]')
     assert '0 SP' in a.locator('[data-do=revive]').inner_text()
     do('revive');assert read()['state']['sp']==0 and read()['state']['units'][0]['id']=='cleric'

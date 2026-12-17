@@ -98,3 +98,32 @@ test('a rider on the guest device retains control until moving and resolves its 
   assert.equal(m.guest.units[0].charged,2);
   assert.equal(m.host.lp[0],5);
 });
+test('private replay resolves cascading losses from both players without disclosing future slots',async()=>{
+  const a={...G.presets[12],support:['supply','slow','pulse','rush','drain']};
+  const b={...G.presets[0],support:['shock','flame','pulse','rush','drain']};
+  const peers=[D.create(a,{deck:b.deck},false),D.create(b,{deck:a.deck},true)];
+  for(const [side,s] of peers.entries()){
+    s.units=[{id:'owl',cell:2,hp:1,uid:1,side,born:1,rank:0}];
+    s.queue=[1];s.next=2;
+  }
+  const msg={seq:0,seed:14,ops:[],choice:{uid:1,type:'direct'}};
+  const packets=[];
+  const plans=await Promise.all(peers.map(async(s,i)=>D.privateTurn(s,msg,
+    m=>packets.push({...m,sender:i}),async()=>{
+      for(let n=0;n<10;n++){
+        const packet=packets.find(x=>x.sender!==i);
+        if(packet)return packet;
+        await new Promise(r=>setImmediate(r));
+      }
+      throw Error('missing effect');
+    })));
+  assert.deepEqual(packets.map(p=>[p.sender,p.kind,p.slot]),[[1,'shock',0],[0,'supply',0]]);
+  for(const plan of plans){
+    assert.deepEqual(plan.state.lp,[5,5]);
+    assert.ok(plan.state.support[1].every(k=>k===null));
+    assert.ok(plan.events.every(e=>e.snapshot.support[1].every(k=>k===null)));
+    assert.ok(plan.events.some(e=>e.label==='敵方 LP −1'));
+    assert.ok(plan.events.every(e=>!e.log.includes('敵方 LP −1・支援')));
+  }
+  assert.equal(plans[0].state.sp,plans[1].state.enemySP);
+});

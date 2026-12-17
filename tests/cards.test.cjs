@@ -83,8 +83,8 @@ test('riding permits exactly one move or pass after basic, direct or offensive s
   s.lp[1]=1;
   assert.equal(G.advance(s,{type:'direct',uid:u.uid}).state.ride,undefined);
 });
-test('recovery checks copies after LP, spends one allowance per name, does not duplicate the grave',()=>{
-  for(const [id,n] of [['fiend',2],['titan',1]]){
+test('recovery checks copies after LP, spends one allowance per side, does not duplicate the grave',()=>{
+  for(const [id,n] of [['fiend',1],['titan',1]]){
     let s=game(id,id);
     const uid=close(s,id);G.release(s,uid);
     assert.deepEqual(s.deck,[id]);assert.equal(s.recycled[0][id],undefined);
@@ -147,4 +147,76 @@ test('each faction opening applies once to the matching side after spell reveal'
   assert.equal(G.speed(r,find(m)),12);
   assert.equal(r.sp,s.sp+2+1+1);
   assert.equal(r.units.filter(u=>u.opened===3).length,4);
+});
+test('recovery is shared across card names, survives saves and resets per player and battle',()=>{
+  const s=game('fiend','titan');
+  G.release(s,close(s,'fiend'));
+  const next=structuredClone(s);
+  assert.ok(G.recoveryUsed(next,0));
+  assert.ok(!G.recoveryUsed(next,1));
+  G.release(next,close(next,'titan'));
+  assert.deepEqual(next.deck,['fiend']);
+  assert.deepEqual(next.grave[0],['titan']);
+  assert.ok(!G.recoveryUsed(game(),0));
+});
+test('all heroes permit 3 copies in a deck and one in play per side, including closed heroes',()=>{
+  for(const id of G.heroes){
+    const deck=[id,id,id,...G.pool.filter(k=>k!==id).slice(0,12)];
+    assert.ok(G.validDeck(deck));
+    const s=game(...deck);
+    foe(s,id);
+    const u=place(s,id,1);
+    s.played=null;
+    assert.match(G.blocked(s,id),/同名/);
+    const before=structuredClone(s);
+    assert.equal(G.deploy(s,id,2),false);
+    assert.deepEqual(s,before);
+    s.units.pop();s.closed.push({...u,round:1});s.round=2;
+    assert.match(G.blocked(s,id),/同名/);
+    if(G.cards[id].faction==='free'){
+      assert.equal(G.revive(s,u.uid),false);
+    }else{
+      assert.ok(G.revive(s,u.uid));assert.equal(s.sp,before.sp-1);
+      assert.equal(s.deck.filter(k=>k===id).length,1);
+      assert.equal(G.living(s,0).length,1);
+      assert.match(G.blocked(s,id),/同名/);
+    }
+  }
+  const s=game('knight','knight');
+  place(s,'knight',1);place(s,'knight',2);
+});
+test('no neutral revival, resummoning from the deck pays the full cost',()=>{
+  const s=game('owl','owl','rebirth');
+  const u=place(s,'owl',6);u.hp=1;
+  s.queue=[];s.set[1]={id:'meteor'};
+  const t=G.resolve(s).state;
+  assert.deepEqual(t.grave[0],['owl']);assert.equal(t.lp[0],5);
+  assert.deepEqual(t.closed,[]);assert.deepEqual(t.fallen,[]);
+  assert.deepEqual(G.spellTargets(t,'rebirth'),[]);
+  const sp=t.sp;
+  const newOwl=place(t,'owl',3);
+  assert.notEqual(u.uid,newOwl.uid);assert.equal(t.sp,sp-G.cards.owl.cost);
+  assert.equal(newOwl.born,t.round);
+});
+test('grave revival rejects same hero both when setting and when revealing',()=>{
+  const s=game('titan','titan','rebirth');
+  const uid=close(s,'titan');G.release(s,uid);s.played=null;
+  assert.equal(G.spellTargets(s,'rebirth')[0].uid,uid);
+  const pending=structuredClone(s);
+  place(s,'titan',4);s.played=null;
+  assert.equal(G.setSpell(s,'rebirth',uid),false);
+  assert.ok(G.setSpell(pending,'rebirth',uid));
+  pending.units=s.units;pending.queue=[];
+  const t=G.resolve(pending).state;
+  assert.equal(G.living(t,0).length,1);
+  assert.ok(t.grave[0].includes('titan'));
+});
+test('ordinary unit roles omit actions and reactions in the engine',()=>{
+  for(const id of ['marshal','reaper','sprite']){
+    const s=game(id),u=place(s,id,1),enemy=foe(s);
+    assert.equal(G.info(u).active,undefined);assert.equal(G.info(u).trigger,undefined);
+    s.queue=[u.uid];
+    assert.equal(G.advance(s,{type:'skill',uid:u.uid,target:enemy.uid}),null);
+    assert.ok(G.advance(s,{type:'attack',uid:u.uid}));
+  }
 });

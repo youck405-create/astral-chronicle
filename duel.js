@@ -6,11 +6,11 @@
   const check=ok=>{if(!ok)throw Error('對戰指令無效');};
   function create(me,other,guest){
     for(const p of [me,other]){
-      check(p&&G.validDeck(p.deck)&&G.validSupport(p.support));
-      check([...p.deck,...p.support].every(k=>typeof k==='string'));
+      check(p&&G.validDeck(p.deck)&&p.deck.every(k=>typeof k==='string'));
+      if(p===me||p.support!==undefined)check(G.validSupport(p.support)&&p.support.every(k=>typeof k==='string'));
     }
     const s=G.start(0,me.deck,me.support);
-    s.support[1]=other.support.slice();
+    s.support[1]=other.support?.slice()||Array(5).fill(null);
     return Object.assign(s,{pvp:true,pending:other.deck.slice(),enemyFallen:[],enemyPlayed:null,
       enemySpellRound:0,enemyChain:0,control:+guest,first:+guest,prepared:false,seq:0});
   }
@@ -69,7 +69,41 @@
     }
     return plan;
   }
-  const api={create,turn};
+  // Both browsers discover spent LP slots in the same order. Replay from the
+  // original seed after each disclosure so no partial effects can be applied twice.
+  async function privateTurn(base,msg,send,receive){
+    const masked={...base,support:[Array(5).fill(null),Array(5).fill(null)]};
+    for(let i=0;i<=10;i++){
+      try{
+        const plan=turn(masked,msg);
+        plan.state.support=structuredClone(base.support);
+        for(const ev of plan.events){
+          ev.snapshot.support=plan.state.support;
+          if(ev.lp&&ev.label.startsWith('敵方 LP −1・支援')){
+            ev.label=ev.log='敵方 LP −1';
+          }
+        }
+        return plan;
+      }catch(err){
+        if(!Number.isInteger(err.slot))throw err;
+        const {slot}=err,side=err.owner^base.control;
+        check(masked.support[side][slot]===null);
+        if(side){
+          const data=await receive();
+          check(data&&data.type==='effect'&&data.seq===base.seq&&data.slot===slot);
+          const key=Object.keys(G.supports).find(k=>G.supports[k][3]===data.kind&&G.supports[k][4]===data.amount);
+          check(key);
+          masked.support[side][slot]=key;
+        }else{
+          const key=base.support[0][slot],[,,,kind,amount]=G.supports[key];
+          masked.support[side][slot]=key;
+          send({type:'effect',seq:base.seq,slot,kind,amount});
+        }
+      }
+    }
+    throw Error('支援結算失敗');
+  }
+  const api={create,turn,privateTurn};
   if(typeof module!=='undefined')module.exports=api;
   else root.Duel=api;
 })(globalThis);
