@@ -28,14 +28,18 @@ with sync_playwright() as p:
         if a.locator('[data-do=battle]').is_visible(): do('battle')
         wait()
     def sample(n):
-        tap('#deck');do('presets');do('preset',n);do('apply')
+        tap('#home');tap('#edit');do('presets');do('preset',n);do('apply')
+        restart()
     def check():
         assert not errors,errors
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight')
+    def restart():
+        tap('#depart');do('stage',state()['stage'])
+        tap('#reset');do('start',state()['stage'])
     def enter():
         if a.locator('#begin').is_disabled(): tap('#splash')
         tap('#begin')
-        tap('#depart')
+        tap('#depart');do('stage',state()['stage'])
         assert a.locator('main').is_visible()
     enter()
     for w,h in [(320,640),(393,852),(412,915),(1280,860),(360,684),(360,780)]:
@@ -43,11 +47,12 @@ with sync_playwright() as p:
         check()
     assert state()['sp']==state()['enemySP']==5
     tap('#rate');tap('#rate')
-    tap('#deck')
+    assert a.locator('#deck').count()==0
+    tap('#home');tap('#edit')
     assert a.locator('[data-do=swap]').count()==5
     assert a.locator('[data-do=replace]').count()==15
     do('swap',0);do('sub','0,shock')
-    do('replace',14);do('tab','beast');do('pick','meteor');do('apply')
+    do('replace',14);do('tab','beast');do('pick','meteor');do('apply');restart()
     assert state()['support'][0][0]=='shock' and state()['deck'][14]=='meteor'
     tap('#spell');assert a.locator('[data-do=play]').count()==15
     do('play','dawn');do('fund');do('cast','dawn')

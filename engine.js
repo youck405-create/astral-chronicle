@@ -218,7 +218,7 @@
   const unitIds=pool.filter(k=>!cards[k].spell);
   const heroes=unitIds.filter(k=>cards[k].open);
   const inPosition=u=>u.hp>0&&!u.token&&info(u).passiveRow===row(u.cell);
-  const aura=(s,id)=>living(s,0).some(u=>u.id===id&&inPosition(u));
+  const aura=(s,id,side=0)=>living(s,side).some(u=>u.id===id&&inPosition(u));
   const onEntry=(s,u)=>!u.token&&u.born===s.round&&!!info(u).entry;
   const timed=(s,u,key)=>info(u).open===key
     ? !u.token&&u.opened===s.round
@@ -269,7 +269,7 @@
     if(!u||s.result||s.queue||u.round>=s.round)return false;
     s.closed.splice(s.closed.indexOf(u),1);
     s.grave[u.side].push(u.id);
-    if(!u.side)s.fallen.push({id:u.id,cell:u.cell,uid:u.uid});
+    if(!u.side||s.pvp)(u.side?s.enemyFallen:s.fallen).push({id:u.id,cell:u.cell,uid:u.uid});
     settle(s,emit,[[u.side,info(u).name+'退場']]);
     return true;
   }
@@ -369,11 +369,11 @@
     }
   }
   const deploy=summon;
-  function spellTargets(s,id){
+  function spellTargets(s,id,side=0){
     const c=magic[id];
-    if(c.aim==='grave')return s.fallen.filter(v=>vacant(s,0,v.cell));
+    if(c.aim==='grave')return (side?s.enemyFallen:s.fallen).filter(v=>vacant(s,side,v.cell));
     if(c.aim==='all')return [true];
-    return living(s,1).filter(v=>id==='meteor'||(v.id!=='king'&&(id!=='break'||v.hp<=20)));
+    return living(s,1-side).filter(v=>id==='meteor'||(v.id!=='king'&&(id!=='break'||v.hp<=20)));
   }
   function setSpell(s,id,target){
     if(!Object.hasOwn(magic,id)||!canPlay(s,id)||s.set[0])return false;
@@ -390,11 +390,12 @@
     for(const [side,entry] of s.set.entries()){
       if(!entry)continue;
       const {id,target}=entry,c=cards[id],allies=living(s,side),foes=living(s,1-side);
-      const v=side?foes.sort((a,b)=>a.hp-b.hp||a.cell-b.cell)[0]:spellTargets(s,id).find(u=>u.uid===target);
+      const v=side&&!s.pvp?foes.sort((a,b)=>a.hp-b.hp||a.cell-b.cell)[0]:spellTargets(s,id,side).find(u=>u.uid===target);
       const missed=c.aim!=='all'&&!v;
       labels.push((side?'敵・':'我・')+c.name+(missed?'（無目標）':''));
       s.grave[side].push(id);
       if(!side){s.chain=s.spellRound===s.round-1?s.chain+1:1;s.spellRound=s.round;}
+      if(side&&s.pvp){s.enemyChain=s.enemySpellRound===s.round-1?s.enemyChain+1:1;s.enemySpellRound=s.round;}
       if(missed)continue;
       switch(id){
         case 'dawn':
@@ -404,16 +405,18 @@
         case 'wind':s.wind=s.round;s.windSide=side;break;
         case 'blaze':
           if(side)s.enemyBlaze=s.round;
-          else {s.blaze=s.round;for(const u of allies)rankUp(u,[]);}
+          else s.blaze=s.round;
+          for(const u of allies)rankUp(u,[]);
           break;
         case 'verdict':case 'break':
-          v.banish=true;add(v,-1000);if(id==='break')s.sp++;break;
+          v.banish=true;add(v,-1000);if(id==='break')s[side?'enemySP':'sp']++;break;
         case 'night':s.night=s.round+2;break;
         case 'rebirth':
           effects.push(()=>{
-            s.fallen.splice(s.fallen.indexOf(v),1);
-            s.grave[0].splice(s.grave[0].indexOf(v.id),1);
-            spawn(s,v.id,0,v.cell).born=0;
+            const fallen=side?s.enemyFallen:s.fallen;
+            fallen.splice(fallen.indexOf(v),1);
+            s.grave[side].splice(s.grave[side].indexOf(v.id),1);
+            spawn(s,v.id,side,v.cell).born=0;
           });break;
         case 'return':remove.push(v);break;
         case 'stop':for(const u of foes)u.stop=s.round+(u.id==='king'?0:1);break;
@@ -421,7 +424,7 @@
     }
     if(s.set.every(e=>e?.id==='wind'))s.wind=0;
     const shown=s.set.map(e=>e?.id||null);s.set=[null,null];
-    for(const v of remove){s.units.splice(s.units.indexOf(v),1);s.pending.push(v.id);delta.delete(v);}
+    for(const v of remove){s.units.splice(s.units.indexOf(v),1);(v.side?s.pending:s.deck).push(v.id);delta.delete(v);}
     for(const f of effects)f();
     const changes=[];
     for(const [v,n] of delta){
@@ -431,14 +434,14 @@
     emit({label:'開牌　'+labels.join(' ／ '),changes,shown});
     settle(s,emit,[],s.round-1);
   }
-  const fireRank=(s,u)=>Math.min(2,u.rank+Number(s.levels.beast>=info(u).cost+1));
-  const chain=s=>s.spellRound===s.round?s.chain:0;
+  const fireRank=(s,u)=>Math.min(2,u.rank+Number((u.side?s.enemyLevels:s.levels).beast>=info(u).cost+1));
+  const chain=(s,side)=>side?(s.enemySpellRound===s.round?s.enemyChain:0):(s.spellRound===s.round?s.chain:0);
   function speed(s,u){
     let ag=info(u).speed+(u.ag||0)+(s.wind===s.round?(u.side===s.windSide?3:-3):0);
-    if(u.side)ag-=Number(aura(s,'judge'))+2*Number(aura(s,'admiral'));
-    if(belongs(u,'moon'))ag+=Number(aura(s,'duchess'))+(moon(s)?u.id==='lycan'&&inPosition(u)?3:1:0);
-    if(belongs(u,'crystal')&&aura(s,'cavalier'))ag++;
-    if(belongs(u,'beast')&&aura(s,'raider'))ag++;
+    ag-=Number(aura(s,'judge',1-u.side))+2*Number(aura(s,'admiral',1-u.side));
+    if(belongs(u,'moon'))ag+=Number(aura(s,'duchess',u.side))+(moon(s)?u.id==='lycan'&&inPosition(u)?3:1:0);
+    if(belongs(u,'crystal')&&aura(s,'cavalier',u.side))ag++;
+    if(belongs(u,'beast')&&aura(s,'raider',u.side))ag++;
     return Math.max(1,ag+(timed(s,u,'rush')?2:0)-(u.frozen===s.round?3:0));
   }
   const undefended=(s,side)=>!living(s,side).length;
@@ -485,29 +488,29 @@
   function attack(s,u){
     const c=info(u);
     let value=c.atk+(u.power||0)+((u.side?s.enemyBlaze:s.blaze)===s.round?8:0);
-    if(u.side&&aura(s,'judge'))value-=4;
-    if(belongs(u,'moon')&&aura(s,'duchess'))value+=3;
-    if(belongs(u,'holy')&&aura(s,'titan'))value+=4;
-    if(belongs(u,'beast')&&aura(s,'chief'))value+=3;
-    if(belongs(u,'crystal')&&aura(s,'cavalier')){
-      const count=living(s,0).filter(v=>belongs(v,'crystal')).length;
+    if(aura(s,'judge',1-u.side))value-=4;
+    if(belongs(u,'moon')&&aura(s,'duchess',u.side))value+=3;
+    if(belongs(u,'holy')&&aura(s,'titan',u.side))value+=4;
+    if(belongs(u,'beast')&&aura(s,'chief',u.side))value+=3;
+    if(belongs(u,'crystal')&&aura(s,'cavalier',u.side)){
+      const count=living(s,u.side).filter(v=>belongs(v,'crystal')).length;
       value+=3+2*Math.min(2,count-1);
     }
     if(u.id==='lycan'&&inPosition(u)&&moon(s))value+=9;
     if(u.id==='cap'&&inPosition(u))value+=Math.floor(u.hp/4);
-    if(u.id==='doll'&&aura(s,'doll'))value+=4;
+    if(u.id==='doll'&&aura(s,'doll',u.side))value+=4;
     if(timed(s,u,'rally'))value+=3;
     if(u.charged===s.round)value+=5;
-    if(u.id==='owl'&&inPosition(u)&&living(s,0).length>1)value+=2;
+    if(u.id==='owl'&&inPosition(u)&&living(s,u.side).length>1)value+=2;
     if(u.id==='gun'&&inPosition(u))value+=5;
-    if(u.id==='whale'&&inPosition(u))value+=Math.min(6,total(s));
-    if(u.id==='fiend'&&inPosition(u))value+=Math.min(8,s.grave[0].length*2);
-    if(u.id==='wyrm'&&inPosition(u))value+=Number(!!chain(s))*2;
+    if(u.id==='whale'&&inPosition(u))value+=Math.min(6,colors.reduce((n,k)=>n+(u.side?s.enemyLevels:s.levels)[k],0));
+    if(u.id==='fiend'&&inPosition(u))value+=Math.min(8,s.grave[u.side].length*2);
+    if(u.id==='wyrm'&&inPosition(u))value+=Number(!!chain(s,u.side))*2;
     if(belongs(u,'moon')&&moon(s))value+=6;
     if(belongs(u,'beast'))value+=fireRank(s,u)*4;
-    if(belongs(u,'crystal'))value+=Math.min(2,chain(s))*3;
-    if(u.id==='sage'&&inPosition(u)&&chain(s)>=2)value+=6;
-    if(u.id==='witch'&&inPosition(u))value+=Math.min(4,s.grave[0].length)*3;
+    if(belongs(u,'crystal'))value+=Math.min(2,chain(s,u.side))*3;
+    if(u.id==='sage'&&inPosition(u)&&chain(s,u.side)>=2)value+=6;
+    if(u.id==='witch'&&inPosition(u))value+=Math.min(4,s.grave[u.side].length)*3;
     if(u.id==='sprite'&&onEntry(s,u))value+=5;
     if(u.hp*2<=c.hp)value+=({wolf:5,king:4,fang:inPosition(u)?8:0}[u.id]||0);
     return value;
@@ -600,7 +603,7 @@
       source.hp-=hit;changes.push({uid:source.uid,delta:-hit});
       if(!source.hp)rankUp(v,tags);
     }else if(key==='slow')source.frozen=s.round+1;
-    else if(key==='drain')s.enemySP=Math.max(0,s.enemySP-1);
+    else if(key==='drain'){const k=v.side?'sp':'enemySP';s[k]=Math.max(0,s[k]-1);}
     else if(key==='charge')v.charged=s.round+1;
     return {trigger:v.uid,label:info(v).name+'・反應 '+tags.join(' '),changes};
   }
@@ -663,8 +666,9 @@
           s.closed.push({uid:u.uid,id:u.id,cell:u.cell,side:u.side,round:closedRound});
         }
         if(u.id==='reaper'){
-          const v=living(s,1).sort((a,b)=>a.hp-b.hp)[0],changes=[];
-          s.enemySP=Math.max(0,s.enemySP-2);
+          const v=living(s,1-u.side).sort((a,b)=>a.hp-b.hp)[0],changes=[];
+          const key=u.side?'sp':'enemySP';
+          s[key]=Math.max(0,s[key]-2);
           if(v){const hit=Math.min(12,v.hp);v.hp-=hit;changes.push({uid:v.uid,delta:-hit});}
           emit({label:'冥夜劍士・死亡發動',changes});
         }
@@ -718,26 +722,37 @@
     if(s.queue===null){
       if(choice)return null;
       for(const u of s.closed.slice())if(!u.side&&!s.result)release(s,u.uid,emit);
-      computer(s,emit);
+      if(s.pvp&&!s.prepared&&!s.result){
+        s.prepared=true;s.control=1;
+        return {state:s,events};
+      }
+      if(!s.pvp)computer(s,emit);
       s.queue=speedOrder(s,s.units,random).map(({u})=>u.uid);
     }
     if(choice&&(s.queue[0]!==choice.uid||!living(s,0).some(u=>u.uid===choice.uid&&canChoose(s,u))))return null;
     while(s.queue.length&&!s.result){
       const u=s.units.find(v=>v.uid===s.queue[0]);
       if(!u){s.queue.shift();continue;}
+      if(s.pvp&&u.side&&u.stun!==s.round&&!(u.stop>=s.round)){
+        s.control=1;
+        return {state:s,events};
+      }
       if(canChoose(s,u)&&!choice&&(!auto||(auto==='normal'&&undefended(s,1))))return {state:s,events};
       const event=command(s,u,choice,random);
       if(!event)return null;
       choice=null;
       s.queue.shift();
       record(event);
-      if(u.side)for(const hit of event.changes){
+      if(u.side||s.pvp)for(const hit of event.changes){
         const v=s.units.find(x=>x.uid===hit.uid);
-        if(!s.result&&hit.delta<0&&v&&!v.side&&v.reacted!==s.round&&u.hp)record(react(s,v,u));
+        if(!s.result&&hit.delta<0&&v&&v.side!==u.side&&v.reacted!==s.round&&u.hp)record(react(s,v,u));
       }
     }
     s.queue=null;
     if(!s.result){
+      if(s.pvp){
+        s.first=1-s.first;s.control=s.first;s.prepared=false;s.enemyPlayed=null;
+      }
       s.round++;s.played=null;s.sp+=2;s.enemySP+=2;
       reveal(s,emit);
       if(!s.result)openRound(s,emit,random);

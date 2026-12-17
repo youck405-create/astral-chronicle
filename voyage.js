@@ -10,6 +10,7 @@
   function stop(){cancelAnimationFrame(frame);frame=0;}
   function title(){
     mode='title';
+    window.Voyage.finishScore();
     document.getElementById('haven').className='arrived';
     document.getElementById('begin').disabled=false;
   }
@@ -101,7 +102,7 @@
     else if(mode!=='battle'&&!motion.matches&&!frame)frame=requestAnimationFrame(draw);
   });
   document.getElementById('splash').addEventListener('click',()=>{if(mode==='intro')title();});
-  window.Voyage={scene};
+  window.Voyage={scene,position:()=>mode==='intro'?(performance.now()-epoch)/1000:null};
 })();
 
 // Original score. Schedule against the audio clock to keep the pulse steady on mobile.
@@ -141,8 +142,40 @@
     [74,78,81,0],[83,0,81,76],[78,74,71,0],[67,69,71,74],
     [73,0,76,78],[79,78,74,0],[71,74,76,79],[76,0,73,0]
   ];
+  // Scene cues in seconds from the first flight frame. Unlocking audio mid-flight
+  // picks up at the current frame rather than restarting at the star tunnel.
+  let cinema,beatIndex;
+  const score=[];
+  function chord(at,pitches,len,level){
+    pitches.forEach((n,i)=>score.push([at+i*.029,n,len,level/(i?1.8:1),'sine',.17]));
+  }
+  function run(at,pitches,space){
+    pitches.forEach((n,i)=>score.push([at+i*space,n,.92,.073,'triangle',.022]));
+  }
+  chord(0,[35,47,54,62],2.6,.17);
+  run(.08,[59,66,71,74,78,81,83,86],.27);
+  score.push([.13,42,1.97,.083,'sine',.75,620]);
+  chord(2.13,[38,50,57,66,69,76],2.65,.19);
+  run(2.18,[86,81,78,74,76],.36);
+  chord(4.06,[43,50,59,66,69],2.4,.19);
+  run(4.12,[67,71,74,78,81,83],.28);
+  chord(5.88,[45,52,57,64,73],1.57,.17);
+  run(5.97,[76,81,85,88],.24);
+  chord(7.03,[38,50,57,66,74,78],2.6,.21);
+  for(const t of [2.15,4.07,5.9,7.05])score.push([t,47,.66,.16,'sine',.016,37]);
+  score.sort((a,b)=>a[0]-b[0]);
+  function syncScore(){
+    const now=Voyage.position();
+    if(now===null||ac.state!=='running')return;
+    while(beatIndex<score.length&&score[beatIndex][0]<=now+.22){
+      const [at,n,len,gain,wave,att,end]=score[beatIndex++],late=Math.max(0,now-at);
+      if(late>len*.65)continue;
+      voice(cinema,hz(n),ac.currentTime+Math.max(.01,at-now),len-late,gain,wave,Math.min(att,(len-late)*.5),end);
+    }
+  }
   function schedule(){
     if(!enabled||document.hidden)return;
+    if(track==='intro')return syncScore();
     const fight=track==='battle',beat=30/(fight?116:82);
     if(next<ac.currentTime-.1)next=ac.currentTime+.035;
     while(next<ac.currentTime+.36){
@@ -166,12 +199,20 @@
   function set(place,music,sound){
     try{
       if(!init())return;
-      const piece=place==='battle'?'battle':'port';
+      const piece=place==='title'&&Voyage.position()!==null?'intro':place==='battle'?'battle':'port';
+      const refreshPrompt=()=>{prompt.hidden=!(enabled&&track==='intro'&&ac.state==='suspended');};
+      ac.onstatechange=refreshPrompt;
       const change=track!==piece||enabled!==music;
       track=piece;enabled=music;effects=sound;
+      refreshPrompt();
       bgm.gain.setTargetAtTime(music?.48:0,ac.currentTime,.045);
       fx.gain.setTargetAtTime(sound?.58:0,ac.currentTime,.015);
       if(change){
+        if(cinema){
+          cinema.gain.setTargetAtTime(0,ac.currentTime,.12);
+          const old=cinema;setTimeout(()=>old.disconnect(),1100);cinema=null;
+        }
+        if(piece==='intro'){cinema=ac.createGain();cinema.connect(bgm);beatIndex=0;}
         clearInterval(clock);step=0;next=ac.currentTime+.08;
         if(music){schedule();clock=setInterval(schedule,140);}
       }
@@ -194,5 +235,11 @@
     else if(key==='skill')ring([69,76,81],.045);
     else if(typeof key==='number')voice(fx,key,t,.31,.08,'sine',.01,key*1.42);
   }
-  Object.assign(window.Voyage,{set,sound});
+  function finishScore(){
+    document.getElementById('unmute').hidden=true;
+    if(track==='intro')set('port',enabled,effects);
+  }
+  const prompt=document.getElementById('unmute');
+  prompt.onclick=e=>{e.stopPropagation();init();prompt.hidden=true;};
+  Object.assign(window.Voyage,{set,sound,finishScore});
 })();

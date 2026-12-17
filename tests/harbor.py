@@ -16,17 +16,22 @@ with sync_playwright() as pw:
     a.goto(os.getenv('GAME_URL','http://127.0.0.1:8080/'))
     def tap(s): a.locator(s).first.tap()
     def do(k,v=None): tap(f'[data-do="{k}"]'+('' if v is None else f'[data-value="{v}"]'))
-    def port(k): tap(f'[data-port="{k}"]')
     def read(): return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v4'))")
     def close(): tap('#close')
     assert a.locator('main').is_hidden() and a.locator('#harbor').is_hidden()
+    a.wait_for_timeout(400)
+    if a.locator('#unmute').is_visible():tap('#unmute')
+    a.wait_for_function("window.notes>2 && window.player.state==='running' && Voyage.position()!==null")
+    first=a.evaluate('window.notes')
+    a.wait_for_function("Voyage.position()>6 && window.notes>25",timeout=8500)
+    assert a.evaluate('window.notes')>first
     a.locator('#begin:enabled').wait_for(timeout=12500)
     a.wait_for_timeout(950)
     assert a.locator('button:visible').all_text_contents()==['開始遊戲']
     if os.getenv('SCREENSHOTS'): a.screenshot(path=os.path.join(os.getenv('SCREENSHOTS'),'ready.png'))
     tap('#begin')
     a.wait_for_function("window.notes>10 && window.player.state==='running'")
-    assert a.locator('#concourse button').count()==7
+    assert a.locator('#concourse button').count()==3
     for w,h in [(320,640),(390,844),(412,915),(1280,860),(360,780)]:
         a.set_viewport_size({'width':w,'height':h})
         assert a.evaluate("""[...document.querySelectorAll('#harbor button')].every(e=>{
@@ -36,8 +41,11 @@ with sync_playwright() as pw:
     tap('#jukebox');do('audio','music');do('audio','sound')
     assert not read()['profile']['music'] and not read()['profile']['sound']
     close();tap('#jukebox');do('audio','sound');do('audio','music');close()
-    tap('#guide');do('lesson',-1);do('lesson',1);do('lesson',2);do('lesson',3);do('port')
-    tap('#atlas')
+    tap('#passport')
+    heroes=a.evaluate('Astral.heroes')
+    assert a.locator('.portraits button').count()==len(heroes)
+    do('avatar',heroes[-1]);assert read()['profile']['avatar']==heroes[-1]
+    tap('#edit');do('atlas')
     ids=set()
     for k in a.evaluate('Object.keys(Astral.groups)'):
         do('browse',k)
@@ -49,14 +57,11 @@ with sync_playwright() as pw:
     do('backList');do('peek','atlas,dawn');assert 'SET' in a.locator('#content').inner_text()
     do('backList');do('souls');assert a.locator('#content .item').count()==8
     close()
-    port('supply');do('claim');assert a.locator('[data-do=claim]').is_disabled();close()
-    port('shop');do('avatar','sprite');assert read()['profile']['avatar']=='sprite';close()
-    tap('#passport');do('avatar','oracle');close()
-    port('talk');do('talk',0);assert '圖鑑' in a.locator('#content').inner_text();close()
-    port('guild');do('guild','holy');assert read()['profile']['guild']=='holy';close()
-    port('file');assert a.locator('[data-do=replace]').count()==15;close()
-    tap('#boarding');assert a.locator('[data-do=stage]').count()==5;close()
-    tap('#depart');tap('#meter')
+    tap('#private');do('join');close()
+    tap('#depart');assert a.locator('[data-do=stage]').count()==5;do('stage',0)
+    assert not a.locator('main #deck').count()
+    assert a.locator('#slots i').count()==5 and a.locator('#slots .next').count()==1
+    tap('#meter')
     initial=read()['state']
     assert '聖光供給' in a.locator('[data-value="levels,oracle"]').inner_text()
     do('peek','levels,oracle')
@@ -64,16 +69,15 @@ with sync_playwright() as pw:
     do('backList');close();assert read()['state']==initial
     tap('[data-card=oracle]');do('fund');do('summon','oracle,8')
     saved=read()['state']
-    tap('#home');assert a.locator('#depart').inner_text()=='繼續旅程'
-    for place,index in [('arena',2),('league',0)]:
-        port(place);do('trip',f'{place},{index}')
-        assert a.locator('main').is_visible() and read()['state']==saved
-        tap('#home');do('port');assert read()['state']==saved
-    tap('#replay');tap('#splash');tap('#begin');tap('#depart')
+    tap('#home');assert '續戰' in a.locator('#depart').inner_text()
+    tap('#edit');do('presets');do('preset',12);do('apply')
+    assert read()['state']==saved and read()['profile']['deck']!=saved['deck']
+    tap('#replay');tap('#splash');tap('#begin');tap('#depart');do('stage',0)
     assert a.locator('#ally .unit').count()==1 and read()['state']==saved
     a.emulate_media(reduced_motion='reduce')
     a.reload();tap('#begin')
     assert a.locator('#harbor').is_visible()
+    assert read()['profile']['avatar']==heroes[-1] and read()['state']==saved
     assert not errors,errors
-    print('Intro, music, seven facilities, atlas, previews and campaign preservation OK')
+    print('Intro, music, three menus, hero avatars, deck lock, atlas, previews and campaign preservation OK')
     browser.close()

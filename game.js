@@ -20,7 +20,7 @@
     tick:'M4 12l5 5L20 6', lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3'
   };
   const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[id]+'"/></svg>';
-  for(const id of ['log','help','map','reset','deck','undo','close']) $(id).insertAdjacentHTML('afterbegin',icon(id));
+  for(const id of ['log','help','map','reset','undo','close']) $(id).insertAdjacentHTML('afterbegin',icon(id));
   function art(id) {
     const index=G.cards[id].art, extra=index>=12;
     const n=index>=42?index-42:index>=32?index-32:index>=22?index-22:extra?index-12:index, cols=extra?5:4, gap=extra?100:50;
@@ -42,18 +42,9 @@
   const main=document.querySelector('main');
   let screen='title',excursion=null,atlasGroup='holy';
   const badges=['oracle','knight','sprite','frost','reaper','aurora','duchess','titan','whale','cavalier','doll','phoenix'];
-  const portLinks=[
-    ['arena','競技場','go'],['file','組牌','deck'],['league','大會','cup'],['shop','商店','bag'],
-    ['supply','補給','gift'],['talk','交談','chat'],['guild','公會','guild']
-  ];
   Object.assign(paths,{
     replay:'M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7M10 8l6 4-6 4z',
     ship:'M12 2v17M10 4 3 15l7-1zM14 6l6 8-6-1zM2 17h20l-4 4H6z',
-    cup:'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10M10 8h4M12 6v4',
-    bag:'M4 8h16l2 13H2zM8 10V6a4 4 0 0 1 8 0v4M12 12l2 3-2 3-2-3z',
-    gift:'M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-1 8 7-5 12 8c13 0 5-13 0 0',
-    chat:'M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3M7 9h10M7 13h6',
-    guild:'M12 2 3 5v7q1 6 9 10 8-4 9-10V5zM12 6l1.6 4L17 11l-3.4 1.4L12 17l-1.6-4.6L7 11l3.4-1z'
   });
   function mix(){scenery.set(screen,profile.music,profile.sound);}
   function play(note=520){scenery.sound(note);}
@@ -67,9 +58,9 @@
     $('harbor').hidden=where!=='port';
     $('splash').hidden=where!=='title';
     scenery.scene(where==='title'?'intro':where);
-    if(where!=='title'||navigator.userActivation?.hasBeenActive)mix();
+    mix();
   }
-  const underway=()=>!!(state.round>1||state.played||history.length||state.queue);
+  const underway=()=>!!(state.locked||state.round>1||state.played||history.length||state.queue);
   const destination=()=>state.result==='win'&&state.stage<G.stages.length-1?state.stage+1:state.stage;
   function refreshPort(){
     const i=destination(),j=Object.keys(profile.best).length;
@@ -77,16 +68,23 @@
     $('passport').innerHTML='<span class="portraitCoin">'+art(profile.avatar)+'</span><span><b>星界旅人</b><em>Lv. '+(j+1)+'</em><small>航程 '+j+' / 5　勝率 '+win+'</small></span>';
     $('jukebox').innerHTML=icon(profile.music||profile.sound?'sound':'mute');
     $('replay').innerHTML=icon('replay');
-    $('atlas').innerHTML=icon('log')+'<span>卡牌圖鑑</span>';
-    $('boarding').innerHTML='<div><small>單人航線　/　'+pad(i+1)+'　'+(!state.result&&underway()?'第 '+state.round+' 回合':'待啟航')+'</small><strong>'+G.stages[i].name+'</strong></div>'+
-      '<div class="route">'+G.stages.map((_,k)=>'<i class="'+(k===i?'here':profile.best[k]?'done':'')+'"></i>').join('')+icon('map')+'</div>';
-    $('depart').innerHTML=icon('ship')+(!state.result&&underway()?'繼續旅程':'單人出航');
-    $('guide').innerHTML=icon('help')+'新手教學';
-    $('concourse').innerHTML=portLinks.map(([id,label,path])=>'<button data-port="'+id+'"><span>'+icon(path)+'</span>'+label+'</button>').join('');
+    $('destination').textContent=pad(i+1)+'　'+G.stages[i].name+(!state.result&&underway()?' ・ 續戰':'');
+  }
+  function portraits(){
+    show('avatars','選擇旅人頭像','<p class="sub">英雄單位</p><div class="portraits">'+G.heroes.map(id=>
+      button(art(id)+'<b>'+G.cards[id].name+'</b>','avatar',id,false,'tile free'+(profile.avatar===id?' equipped':''))).join('')+
+      '</div><p class="sub">原有頭像</p><div class="grid5">'+profile.owned.filter(id=>!G.heroes.includes(id)).map(id=>
+      button(art(id)+'<b>'+G.cards[id].name+'</b>','avatar',id,false,'tile holy'+(profile.avatar===id?' equipped':''))).join('')+'</div>');
+  }
+  $('passport').onclick=portraits;
+  let room=null;
+  function disconnect(){
+    if(!room)return;
+    room.link?.close();room=null;
   }
   function port(){
     if(busy)return;
-    hide();
+    disconnect();hide();
     if(excursion){
       ({state,logs,history}=excursion.campaign);
       excursion=null;
@@ -94,12 +92,10 @@
     save();refreshPort();navigate('port');
   }
   function embark(){
-    hide();navigate('battle');render();play('gate');
+    hide();
+    if(!excursion){state.locked=true;save();}
+    navigate('battle');render();play('gate');
     if(state.result)result();
-  }
-  function trip(type,i){
-    if(!excursion)excursion={type,campaign:{state,logs,history}};
-    start(i);
   }
   function recordFinish(){
     if(!state.result||state.counted)return;
@@ -107,68 +103,113 @@
     profile.games++;
     if(state.result==='win'){
       profile.wins++;
-      profile.credits+=2;
       if(!excursion)profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
     }
   }
-  function tripResult(){
-    const won=state.result==='win',league=excursion.type==='league',more=league&&won&&state.stage<2;
-    show('result',league?'星港盃 ・ 第 '+(state.stage+1)+' 戰':'競技場','<p class="desc">'+(won?(league&&!more?'星港盃冠軍':'挑戰成功')+' ・ 星幣 +2':'挑戰失敗')+'</p><div class="row">'+button('返回星港','port','',false,'secondary')+
-      button(more?'下一戰':'重新挑戰','trip',excursion.type+','+(more?state.stage+1:league?0:state.stage))+'</div>');
+  function pairing(){
+    disconnect();
+    const p=G.presets.find(p=>p.deck.join()===profile.deck.join()&&p.support.join()===profile.support.join());
+    show('pair','私人區域對戰','<p>兩支手機連上同一個 Wi-Fi，或讓其中一支連上另一支的熱點。</p>'+
+      '<p class="bill">出戰牌組　'+(p?.name||'自訂牌組')+' ・ 15 主牌 ＋ 5 支援</p>'+
+      '<p class="desc">連線後自動開戰。房主先部署，每回合輪替。只和信任的朋友交換配對碼，請保持頁面開啟。</p>'+
+      '<div class="row">'+button('建立房間','host')+button('加入房間','join','',false,'secondary')+'</div>');
   }
-  function traveler(){
-    show('passport','旅人資料','<p>星界旅人　'+(profile.guild?G.groups[profile.guild][0]:'尚未加入公會')+'</p><p class="desc">星幣 '+profile.credits+'　戰績 '+profile.wins+' 勝 '+(profile.games-profile.wins)+' 敗</p>'+
-      '<p class="sub">每首次通過一條航線升一級。勝率統計本版起完成的對戰。</p><div class="grid5">'+profile.owned.map(id=>button(art(id)+'<b>'+G.cards[id].name+'</b>','avatar',id,false,'tile '+faction(id)+(profile.avatar===id?' equipped':''))).join('')+'</div><div class="row">'+button('更換頭像 ・ 前往商店','portLink','shop')+'</div>');
+  const pasteBox=label=>'<textarea id="pasteCode" rows="3" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="在此貼上'+label+'" aria-label="'+label+'"></textarea>';
+  const codeBox=label=>'<textarea id="copyCode" rows="2" readonly aria-label="'+label+'"></textarea><div class="row">'+
+    button('複製'+label,'copy','',false,'secondary')+(navigator.share?button('分享','share','',false,'secondary'):'')+'</div>';
+  const pairStatus='<p id="connectInfo" role="status"></p>';
+  function join(){
+    show('pair','加入房間','<p>貼上房主的邀請碼，產生回覆碼後傳回給房主。</p>'+pasteBox('邀請碼')+
+      pairStatus+'<div class="row">'+button('產生回覆碼','answer')+'</div>');
   }
-  function shop(){
-    show('shop','星港商店　✦ '+profile.credits,'<p class="sub">旅人頭像只改變外觀。每場勝利獲得 2 星幣。</p>'+
-      badges.map(id=>{
-        const owned=profile.owned.includes(id),current=profile.avatar===id;
-        return button(mini(id)+'<span>'+G.cards[id].name+'</span><b>'+(current?'使用中':owned?'換上':'兌換 2 星幣')+'</b>','avatar',id,current||(!owned&&profile.credits<2),'item');
-      }).join(''));
+  function broken(session,reason){
+    if(room!==session)return;
+    session.link?.close();
+    if(busy){session.problem=reason;return;}
+    if(state.pvp&&state.result&&state.counted)return;
+    port();
+    show('lost','連線已結束','<p>'+reason+'</p><div class="row">'+button('返回星港','port','',false,'secondary')+button('重新配對','pair')+'</div>');
   }
-  const dateKey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
-  const chats=[
-    ['哪裡能看到卡牌能力？','去碼頭右邊翻開卡牌圖鑑。戰鬥時也可以點四色影響力列，再點想看的卡。'],
-    ['初次出航該帶誰？','天翼司令放後排，偶數回合普攻能回復 SP。第二位可以派聖壁軍團長守前排。'],
-    ['星門後面有什麼？','穿過暮色林道就能看見碎星迴廊。旅人都說，月蝕要塞深處有一把通往王座的星鑰。']
-  ];
-  function talk(i){
-    show('talk','碼頭交談','<div class="item">'+mini('oracle')+'<span><b>天翼司令</b><span class="sub">'+(chats[i]?.[1]||'登船前還有一點時間。想問我什麼？')+'</span></span></div>'+chats.map(([q],k)=>button(q,'talk',k,false,'item')).join(''));
-  }
-  function portLink(id){
-    switch(id){
-      case 'file':editDeck();break;
-      case 'arena':show('arena','競技場','<p>選一支電腦隊伍進行單場練習。離開練習後會保留原本的單人航程。</p>'+
-        G.stages.map((st,i)=>button(mini(st.start[1])+'<span>'+st.name+'</span>'+icon('go'),'trip','arena,'+i,false,'item')).join(''));break;
-      case 'league':show('league','星港盃','<p>使用目前的牌組連勝三支電腦隊伍。每場重新補滿 LP，落敗或離開即結束本次大會。單人航程會保留。</p><p class="desc">星門試煉　→　暮色林道　→　碎星迴廊</p><div class="row">'+button('參加大會','trip','league,0')+'</div>');break;
-      case 'shop':shop();break;
-      case 'supply':show('supply','每日補給','<p>每天可免費領取 2 星幣，在商店兌換旅人頭像。</p><div class="row">'+button(profile.claim===dateKey()?'今日已領取':'領取 2 星幣','claim','',profile.claim===dateKey())+'</div>');break;
-      case 'talk':talk();break;
-      case 'guild':show('guild','旅人公會','<p class="sub">選擇旅人資料中的公會歸屬。可隨時更換，不影響牌組。</p>'+G.colors.map(k=>button(crest(G.unitIds.find(id=>G.cards[id].faction===k))+'<span><b>'+G.groups[k][0]+'</b><span class="sub">'+G.groups[k][2]+'</span></span>'+(profile.guild===k?'已加入':'加入'),'guild',k,profile.guild===k,'item')).join(''));break;
+  async function beginPair(host){
+    const input=$('pasteCode')?.value;
+    if(!host&&!input?.trim()){$('connectInfo').textContent='請先貼上邀請碼。';return;}
+    disconnect();
+    const me={deck:profile.deck.slice(),support:profile.support.slice()};
+    const session=room={host,inbox:[],me};
+    show('pair',host?'建立房間':'加入房間','<p>正在產生配對碼…</p>');
+    try{
+      const link=session.link=StarPeer.connect(host,{
+        ready(){if(session===room)link.send({type:'hello',...me});},
+        message(msg){
+          if(room!==session)return;
+          if(msg.type==='hello'&&!excursion){
+            const initial=Duel.create(me,msg,!host);
+            excursion={campaign:{state,logs,history}};
+            logs=[];history=[];state=initial;session.base=structuredClone(state);
+            record('私人區域對戰 ・ '+(host?'我方':'對方')+'先部署');embark();
+          }else if(msg.type==='turn'&&excursion&&session.inbox.length<40){
+            session.inbox.push(msg);drain();
+          }else broken(session,'連線資料異常，請重新配對。');
+        },
+        end(reason){broken(session,reason);}
+      });
+      const code=await link.create(input);
+      if(room!==session||excursion)return;
+      if(host)show('pair','房主 ・ 等待加入','<p>① 把邀請碼傳給對方。</p>'+codeBox('邀請碼')+
+        '<p class="pairTitle">② 貼上對方傳回的回覆碼。</p>'+pasteBox('回覆碼')+pairStatus+
+        '<div class="row">'+button('連線對戰','accept')+'</div>');
+      else show('pair','回傳給房主','<p>把回覆碼傳給房主，並停留在此頁等候連線。</p>'+codeBox('回覆碼')+pairStatus);
+      $('copyCode').value=code;
+    }catch{
+      broken(session,!window.RTCPeerConnection?'瀏覽器不支援直接連線，請使用手機 Chrome。':
+        host?'無法建立房間，請檢查 Wi-Fi。':'無法讀取邀請碼。請確認雙方版本相同且邀請碼完整。');
     }
   }
-  function guide(step=0,wrong=false){
-    const lessons=[
-      ['部署','天翼司令需要光 2 與 2 SP。現在光 0，第一次召喚共要花多少 SP？',['2 SP','4 SP'],1,'提升兩級光要 2 SP，召喚另付 2 SP。'],
-      ['站位','哪個位置可以發動天翼司令的「聖光供給」？',['後排 7～9','前排 1～3'],0,'後排才符合站位。偶數回合普攻時可回復 1 SP。'],
-      ['直攻','對手只剩蓋牌，你的後排單位射程 1，還有 1 SP。可以直攻嗎？',['可以','不可以'],0,'直攻無視距離。花 1 SP 就能扣對方 1 LP。']
-    ];
-    if(step===3)return show('lesson','準備出航','<p>你已經掌握部署、站位與直攻。輪到單位時，也可以移動或休息來取代攻擊。</p><div class="row">'+button('戰鬥指南','manual','',false,'secondary')+button('返回星港','port')+'</div>');
-    const [name,q,answers,correct,hint]=lessons[step];
-    show('lesson','教學 '+(step+1)+' / 3　'+name,'<div class="item">'+mini('oracle')+'<span>'+q+'</span></div>'+
-      (wrong?'<p class="bill">'+hint+'</p>':'')+'<div class="row">'+answers.map((a,i)=>button(a,'lesson',i===correct?step+1:-(step+1),false,'secondary')).join('')+'</div>');
+  async function pairAction(action){
+    const session=room;
+    if(!session||excursion)return;
+    const info=$('connectInfo'),code=$('copyCode');
+    if(action==='accept'){
+      const submit=document.querySelector('[data-do=accept]');
+      submit.disabled=true;
+      try{await session.link.accept($('pasteCode').value);info.textContent='連線中，請保持兩支手機的頁面開啟。';}
+      catch{info.textContent='請確認貼上的是本房間的完整回覆碼。';submit.disabled=false;}
+      return;
+    }
+    if(action==='share'){
+      try{await navigator.share({text:code.value});}catch{}
+      return;
+    }
+    try{await navigator.clipboard.writeText(code.value);info.textContent='已複製，可以貼給對方。';}
+    catch{code.focus();code.select();info.textContent='請長按選取的文字，點選複製。';}
   }
-  $('passport').onclick=traveler;
+  function drain(){
+    if(!room||busy||!excursion||state.result)return;
+    if(room.problem)return broken(room,room.problem);
+    if(!room.inbox.length)return;
+    if(!state.control)return broken(room,'行動順序不一致，請重新配對。');
+    proceed(null,false,room.inbox.shift());
+  }
+  function duelPlan(choice,packet){
+    const msg=packet||{type:'turn',seq:state.seq,seed:crypto.getRandomValues(new Uint32Array(1))[0],
+      ops:history.map(h=>h.op),choice};
+    const plan=Duel.turn(room.base,msg);
+    if(!packet)room.link.send(msg);
+    if(packet&&!state.queue)record('對方完成部署');
+    return plan;
+  }
+  function duelResult(){
+    show('result','私人區域對戰','<div class="center"><h3>'+(state.result==='win'?'對戰勝利':'對戰落敗')+'</h3><p>第 '+state.round+' 回合 ・ '+state.lp[0]+' － '+state.lp[1]+' LP</p></div><div class="row">'+button('返回星港','port')+'</div>');
+  }
   $('jukebox').onclick=audioPanel;
   $('replay').onclick=()=>navigate('title');
   $('begin').onclick=()=>{port();play('gate');};
-  $('home').onclick=()=>{if(!busy)excursion?show('leave','離開挑戰','<p>本次挑戰進度將結束。原本的單人航程不受影響。</p><div class="row">'+button('繼續挑戰','cancel','',false,'secondary')+button('返回星港','port')+'</div>'):port();};
-  $('atlas').onclick=()=>atlas();
-  $('boarding').onclick=openMap;
-  $('depart').onclick=()=>state.result?start(destination()):embark();
-  $('guide').onclick=()=>guide();
-  $('concourse').onclick=e=>{const link=e.target.closest('[data-port]');if(link)portLink(link.dataset.port);};
+  $('home').onclick=()=>{if(!busy)excursion&&!state.result?show('leave','離開對戰','<p>離開會中止這場連線對戰，單人劇情進度會保留。</p><div class="row">'+button('繼續對戰','cancel','',false,'secondary')+button('離開對戰','port')+'</div>'):port();};
+  $('edit').onclick=editDeck;
+  $('depart').onclick=openMap;
+  $('private').onclick=pairing;
+  for(const [id,path] of [['depart','ship'],['edit','deck'],['private','go']])$(id).insertAdjacentHTML('afterbegin',icon(path));
+  $('panel').addEventListener('cancel',()=>{if(modal==='pair')disconnect();modal='';});
   document.addEventListener('click',e=>{
     if(screen==='title'&&!e.target.closest('#begin'))mix();
     if(e.target.closest('button:not(:disabled)'))play('tap');
@@ -198,7 +239,7 @@
       const p=data.profile;
       if(typeof p.music==='boolean'){profile.music=p.music;profile.sound=p.sound===true;}
       if(Array.isArray(p.owned))profile.owned=[...new Set([...profile.owned,...p.owned.filter(id=>badges.includes(id))])];
-      if(profile.owned.includes(p.avatar))profile.avatar=p.avatar;
+      if(G.heroes.includes(p.avatar)||profile.owned.includes(p.avatar))profile.avatar=p.avatar;
       if(G.colors.includes(p.guild))profile.guild=p.guild;
       for(const k of ['wins','games','credits'])if(Number.isSafeInteger(p[k])&&p[k]>=0)profile[k]=p[k];
       if(typeof p.claim==='string')profile.claim=p.claim;
@@ -246,7 +287,7 @@
       const v=G.down(s,side,cell);
       if(v)return '<button class="closed" data-closed="'+v.uid+'">'+art(v.id)+'<span>'+G.info(v).name+'</span><b>'+(!side&&!G.revival(s,v)?'復活 1 SP':'蓋牌')+'</b></button>';
       const label=G.rows[G.row(cell)]+' '+(cell+1);
-      if(side||s.result||s.queue)return '<span class="slot vacant" data-pos="'+(cell+1)+'">'+label+'</span>';
+      if(side||s.result||s.queue||s.control)return '<span class="slot vacant" data-pos="'+(cell+1)+'">'+label+'</span>';
       return '<button class="slot" data-slot="'+cell+'" data-pos="'+(cell+1)+'" aria-label="召喚至'+label+'">'+icon('plus')+label+'</button>';
     }).join('');
   }
@@ -257,9 +298,14 @@
   function cue(text) { $('cue').textContent=text; }
   function status(s){
     $('opponent').textContent='敵 '+s.lp[1]+' LP ・ '+s.enemySP+' SP';
-    $('army').textContent='我 '+s.lp[0]+' LP'+(G.moon(s)?' ・ 星月升起':'');
+    const used=Math.min(5,6-s.lp[0]);
+    $('army').textContent=s.lp[0]+' LP'+(G.moon(s)?' ☾':'');
     $('army').classList.toggle('night',G.moon(s));
-    $('note').innerHTML='支援 '+s.support[0].map((k,i)=>'<i class="'+(i<6-s.lp[0]?'spent':i===6-s.lp[0]?'next':'')+'">'+G.supports[k][0]+'</i>').join('');
+    $('assist').textContent=used===5?'支援用盡':'支援 '+(5-used)+'/5';
+    $('slots').innerHTML=s.support[0].map((k,i)=>{
+      const [name,,id]=G.supports[k];
+      return '<i class="'+(i<used?'spent':i===used?'next':'')+'">'+art(id)+'<em>'+(i<used?'已用':i===used?'下一張':i+1)+'</em><strong>'+name+'</strong></i>';
+    }).join('');
     $('sp').textContent='SP '+s.sp;zones(s);
   }
   function zones(s){
@@ -286,8 +332,8 @@
     if(!v)return;
     const count=(v.side?state.pending:state.deck).filter(id=>id===v.id).length;
     const reason=G.revival(state,v);
-    let html='<p>第 '+(v.cell+1)+' 格 ・ HP 0 ・ 同名牌剩 '+count+' 張</p>';
-    if(!v.side&&!state.result&&!state.queue&&v.round<state.round){
+    let html='<p>第 '+(v.cell+1)+' 格 ・ HP 0'+(state.pvp&&v.side?'':' ・ 同名牌剩 '+count+' 張')+'</p>';
+    if(!v.side&&!state.control&&!state.result&&!state.queue&&v.round<state.round){
       html+='<p class="desc">消耗 1 SP 和一張同名牌，在原位回滿 HP。倒下的牌入墓，不會再次觸發登場被動，不占出牌次數。</p>'+
         '<div class="row">'+button(reason||'原地復活　1 SP','revive',uid,!!reason)+'</div>'+
         '<div class="row">'+button('放棄復活　−1 LP','release',uid,false,'secondary')+'</div>';
@@ -316,11 +362,15 @@
       '<div class="row">'+button('返回','cancel','',false,'secondary')+button('放棄並開始','battle')+'</div>');
   }
   function render(message){
-    const s=state,stage=G.stages[s.stage],turn=s.queue&&G.order(s)[0];
+    const s=state,stage=G.stages[s.stage],turn=!s.control&&s.queue&&G.order(s)[0];
     document.body.classList.toggle('boss',s.stage===4);
     $('stage').textContent='星界爭霸 ・ '+pad(s.stage+1)+' / 05';
-    if(excursion)$('stage').textContent=excursion.type==='arena'?'星港競技場':'星港盃 ・ '+(state.stage+1)+' / 3';
     $('chapter').textContent=stage.name;
+    $('map').style.visibility=$('reset').style.visibility=excursion?'hidden':'';
+    if(excursion){
+      $('stage').textContent='私人區域對戰';
+      $('chapter').textContent=s.result?'對戰結束':(s.control?'對方':'我方')+(s.queue?'行動':'部署');
+    }
     $('warning').classList.toggle('danger',G.eclipse(s));
     $('warning').textContent=s.result?'戰鬥結束':G.eclipse(s)?'日蝕・全體攻擊':G.colors.map(k=>colorName(k)+s.enemyLevels[k]).join(' ');
     field(s,1);field(s,0);timeline(s);status(s);
@@ -335,7 +385,7 @@
     $('spell').innerHTML=icon('deck')+'牌庫 '+s.deck.length;
     $('spell').disabled=busy||!!s.result||!!s.queue;
     const direct=turn&&G.undefended(s,1);
-    const count=direct?1:G.remaining(s).length;
+    const count=direct||s.pvp?1:G.remaining(s).length;
     $('spell').hidden=$('undo').hidden=!!turn;
     $('inspect').hidden=!turn;
     $('inspect').disabled=busy;
@@ -346,10 +396,17 @@
     $('go').hidden=!!turn&&count<2&&!busy;
     $('go').innerHTML=icon('go')+(busy?'交戰中…':s.result?'查看戰果':turn?'剩餘 '+count+' 人自動普攻':s.played?'開始行動':'略過出牌');
     $('go').disabled=busy;
+    if(s.pvp&&!s.result&&!busy){
+      if(s.control){
+        $('go').textContent='等待對方';$('go').disabled=true;
+        $('spell').disabled=$('meter').disabled=$('setZone').disabled=true;
+        message='等待對方'+(s.queue?'選擇行動':'完成部署');
+      }else if(!s.queue)$('go').textContent=s.played?'完成部署':'略過出牌';
+    }
     $('undo').disabled=busy||!history.length||!!s.result||!!s.queue;
-    for(const id of ['home','map','reset','deck','help','log','note'])$(id).disabled=busy;
-    if(excursion)$('deck').disabled=$('map').disabled=true;
-    for(const id of ['enemy','ally','hand','order'])$(id).inert=busy;
+    for(const id of ['home','map','reset','help','log','note'])$(id).disabled=busy;
+    if(excursion)$('reset').disabled=$('map').disabled=true;
+    for(const id of ['enemy','ally','hand','order'])$(id).inert=busy||!!(s.control&&!s.result&&id==='hand');
     cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+(direct?' ・ 直攻無視距離':' ・ 選擇行動'):s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 等待行動'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
   }
   function show(kind,title,html) {
@@ -359,7 +416,7 @@
     if(!$('panel').open) $('panel').showModal();
     $('panel').scrollTop=0;
   }
-  function hide(){ $('panel').close(); modal=''; }
+  function hide(){ if(modal==='pair'&&!excursion)disconnect();$('panel').close(); modal=''; }
   function button(label,action,value='',disabled=false,cls='primary') {
     return '<button class="'+cls+'" data-do="'+action+'" data-value="'+value+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
   }
@@ -418,7 +475,7 @@
       G.pool.filter(id=>faction(id)===atlasGroup).map(id=>{
         const c=G.cards[id];
         return button(mini(id)+'<span><b>'+c.name+'</b>　Lv. '+c.cost+' ・ '+needText(c)+summary(c)+'</span>','peek','atlas,'+id,false,'item scan '+faction(id));
-      }).join('')+'<div class="row">'+button('支援卡圖鑑','souls','',false,'secondary')+'</div>');
+      }).join('')+'<div class="row">'+button('返回編輯','editor','',false,'secondary')+button('支援卡圖鑑','souls','',false,'secondary')+'</div>');
   }
   function souls(){
     show('souls','支援卡圖鑑','<p class="desc">基礎 1 LP，加上 5 張支援卡各 1 LP，共 6 LP。每失去 1 LP，依序發動下一張支援。</p>'+
@@ -491,11 +548,11 @@
     if(u){
       const targets=G.targets(state,u);
       html+='<p class="desc">'+(u.side?'敵方':'我方')+' '+(u.cell+1)+' 格 ・ '+(targets.length?'普攻隨機選自 '+targets.map(v=>v.cell+1).join('、')+' 格':G.undefended(state,1-u.side)?'可直攻 LP ・ 無視距離 ・ 1 SP':'射程不足')+'</p>';
-      if(!u.side&&!state.result){
+      if(!u.side&&!state.control&&!state.result){
         if(state.queue?.[0]===u.uid)html+=activeButton(u);
         else if(!state.queue)html+='<p class="sub desc">輪到此單位時，可選攻擊、主動技、休息或移動。</p>';
       }
-    }else if(!origin||origin==='levels')html+=bill(id);
+    }else if(!state.control&&(!origin||origin==='levels'))html+=bill(id);
     show('card',u?'場上卡片':'卡片能力',html+back);
   }
   function bill(id){
@@ -525,7 +582,7 @@
   function supportView(){
     show('support','支援順序',state.support.map((list,side)=>'<p><b>'+(side?'敵':'我')+'方　'+state.lp[side]+' / 6 LP</b></p>'+list.map((k,i)=>{
       const [name,text,id]=G.supports[k],used=i<6-state.lp[side];
-      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+name+'</b>　LP 1 ・ '+text+'</span>'+(used?'已用':'')+'</div>';
+      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+name+'</b>　LP 1 ・ '+text+'</span>'+(used?'已用':i===6-state.lp[side]?'<strong>下一張</strong>':'')+'</div>';
     }).join('')).join(''));
   }
   function deck(){
@@ -535,10 +592,12 @@
       const [name,,id]=G.supports[k];
       return button(art(id)+'<i>'+(i+1)+'</i><b>'+name+'</b>','swap',i,false,'tile holy');
     }).join('');
-    show('deck','組牌　15 ＋ 5','<p class="sub">支援　依序發動，點選可換牌或交換順序</p><div class="grid5">'+slots+'</div>'+
+    show('deck','編輯牌組',button('卡牌圖鑑','atlas','',false,'secondary atlasBtn')+
+      '<div class="supportEdit"><b>支援區　5 張</b><p class="sub">每失去 1 LP 從左到右發動一張。點卡可替換或交換順序。</p><div class="grid5">'+slots+'</div></div>'+
+      (underway()&&!state.result?'<p class="bill">進行中的劇情牌組已鎖定。變更只用於新戰鬥。</p>':'')+
       '<p class="sub">主牌　點選一格換牌，同名最多 3 張</p><div class="grid5">'+draft.map((id,i)=>compact(id,i,true)).join('')+'</div>'+
       '<p class="desc"><b>'+(preset?preset.name:'自訂牌組')+'</b>　'+(preset?preset.desc:'可自由混搭單位與魔法。')+'</p>'+
-      '<div class="row fixed">'+button('13 套預組','presets','',false,'secondary')+button(state.round>1||state.played||history.length||state.result?'套用並重開本關':'套用牌組','apply','',!dirty)+'</div>');
+      '<div class="row fixed">'+button('13 套預組','presets','',false,'secondary')+button('儲存牌組','apply','',!dirty)+'</div>');
   }
   function presets(){
     show('presets','選擇預組',G.presets.map((p,i)=>button(mini(p.deck[0])+'<span><b>'+p.name+'</b><span class="sub">'+p.desc+'</span></span>'+icon('plus'),'preset',i,false,'item '+faction(p.deck[0]))).join('')+'<div class="row">'+button('返回組牌','editor')+'</div>');
@@ -560,18 +619,18 @@
     show('catalog','換牌 ・ '+G.cards[draft[chosen]].name,'<div class="tabs">'+tabs+'</div><p class="desc">'+G.groups[tab][2]+'</p>'+list.join('')+'<div class="row fixed">'+button('返回組牌','editor')+'</div>');
   }
   function openMap(){
-    show('map','星界爭霸','<p>四大陣營為了星門的掌控權，在群星之下開戰。</p>'+G.stages.map((st,i)=>{
+    show('map','單人劇情','<p>四大陣營為了星門的掌控權，在群星之下開戰。</p>'+G.stages.map((st,i)=>{
       const locked=i>0&&!profile.best[i-1], best=profile.best[i];
-      return button(mini(st.start[1])+'<span><b>'+pad(i+1)+'　'+st.name+'</b><span class="sub">'+(locked?'通過前一關後開放':best?'最佳紀錄・'+best+' 回合':i===state.stage?'目前關卡':'尚未通關')+'</span>'+(locked?'':'<span class="sub">'+st.story+'</span>')+'</span>'+icon(locked?'lock':best?'tick':'go'),'stage',i,locked,'item '+(i===state.stage?'selected':''));
+      return button(mini(st.start[1])+'<span><b>'+pad(i+1)+'　'+st.name+'</b><span class="sub">'+(locked?'通過前一關後開放':i===state.stage&&!state.result&&underway()?'繼續第 '+state.round+' 回合 ・ 牌組已鎖定':best?'最佳紀錄・'+best+' 回合':i===state.stage?'目前關卡':'尚未通關')+'</span>'+(locked?'':'<span class="sub">'+st.story+'</span>')+'</span>'+icon(locked?'lock':best?'tick':'go'),'stage',i,locked,'item '+(i===state.stage?'selected':''));
     }).join(''));
   }
   function confirmStage(i) {
     if(i===state.stage && modal==='map' && !state.result)return screen==='port'?embark():hide();
     show('confirm',i===state.stage?'重新挑戰':'切換關卡','<p>將從「'+G.stages[i].name+'」的第一回合開始。本局進度會重置，保留編隊和通關紀錄。</p><div class="row">'+button('取消','cancel','',false,'secondary')+button('確定開始','start',i)+'</div>');
   }
-  function start(i,stayInPort=false) {
+  function start(i) {
     hide(); state=G.start(i,profile.deck,profile.support); history=[]; logs=[]; record(G.stages[i].story);
-    save(); if(stayInPort)return port();
+    state.locked=true;save();
     if(screen==='battle'){render();play();}else embark();
     if(i===G.stages.length-1){
       const boss=document.querySelector('[data-king]');
@@ -580,7 +639,7 @@
     }
   }
   function result() {
-    if(excursion)return tripResult();
+    if(excursion)return duelResult();
     const win=state.result==='win', last=state.stage===G.stages.length-1;
     const survivors=G.living(state,win?0:1).map(u=>mini(u.id)).join('');
     const best=profile.best[state.stage];
@@ -588,13 +647,16 @@
     show('result',G.stages[state.stage].name,'<div class="center"><h3>'+(win?last?'星界爭霸・全篇通關':'試煉勝利':'試煉失敗')+'</h3>'+summary+'<p>第 '+state.round+' 回合　'+(win?'最佳紀錄 '+best+' 回合':'我方 LP 歸零')+'</p><p class="desc">'+
       (win?last?'王座守軍潰敗。四方共同封印星門，戰火終於平息。':'已開放「'+G.stages[state.stage+1].name+'」':'試試讓月影騎士站前排，再搭配晨曦祭司。')+
       '</p></div><div class="row">'+button('再次挑戰','start',state.stage,false,'secondary')+
-      (win&&!last?button('前往下一關','start',state.stage+1):win?button('選擇關卡','map'):button('調整編隊','deck'))+'</div>');
+      (win&&!last?button('前往下一關','start',state.stage+1):win?button('選擇關卡','map'):button('返回星港','port'))+'</div>');
   }
   function change(fn,label) {
+    if(state.control)return;
     const before={state:structuredClone(state),length:logs.length};
     const u=fn();
     if(!u) return;
+    if(state.pvp)before.op=currentOp;
     history.push(before);
+    if(state.pvp&&state.result)return proceed();
     if(history.length>30) history.shift();
     record(label);
     for(const note of state.notes)record(note);
@@ -606,31 +668,32 @@
     if(last)$(last.startsWith('我')?'army':'opponent').animate([{background:'#d9513c',transform:'scale(1.14)'},{transform:'none'}],{duration:700});
     if(u.uid) document.querySelector('.unit[data-unit="'+u.uid+'"]')?.classList.add('new');
   }
-  function editDeck(){draft=profile.deck.slice();backup=profile.support.slice(); deck();}
+  let currentOp;
+  const editing=new Set(['apply','editor','presets','preset','swap','sub','replace','tab','pick','avatar','atlas','browse','souls','join','pair','host','answer','copy','share','accept']);
+  function editDeck(){if(screen!=='port'||room)return;draft=profile.deck.slice();backup=profile.support.slice(); deck();}
   $('panel').addEventListener('click',e=>{
     if(e.target===$('panel')) return hide();
     const b=e.target.closest('button[data-do]');
     if(!b||busy||b.disabled) return;
     const v=b.dataset.value;
+    if(screen!=='port'&&editing.has(b.dataset.do))return;
+    if(state.pvp&&['stage','start','map'].includes(b.dataset.do))return;
+    currentOp=[b.dataset.do,v];
     switch(b.dataset.do) {
       case 'cancel': hide();break;
       case 'audio':profile[v]=!profile[v];configure();refreshPort();mix();save();audioPanel();break;
       case 'port':port();break;
-      case 'portLink':portLink(v);break;
-      case 'trip':{const [type,index]=v.split(',');trip(type,+index);break;}
-      case 'manual':$('help').onclick();break;
-      case 'lesson':guide(+v<0?-v-1:+v,+v<0);break;
-      case 'talk':talk(+v);break;
-      case 'guild':profile.guild=v;save();portLink('guild');break;
-      case 'avatar':{
-        if(!badges.includes(v))return;
-        if(!profile.owned.includes(v)){
-          if(profile.credits<2)return;
-          profile.credits-=2;profile.owned.push(v);
+      case 'pair':pairing();break;
+      case 'host':beginPair(true);break;
+      case 'join':join();break;
+      case 'answer':beginPair(false);break;
+      case 'accept':case 'copy':case 'share':pairAction(b.dataset.do);break;
+      case 'avatar':
+        if(G.heroes.includes(v)||profile.owned.includes(v)){
+          profile.avatar=v;save();refreshPort();hide();
         }
-        profile.avatar=v;save();refreshPort();modal==='shop'?shop():traveler();break;
-      }
-      case 'claim':if(profile.claim!==dateKey()){profile.credits+=2;profile.claim=dateKey();save();}portLink('supply');break;
+        break;
+      case 'atlas':atlas();break;
       case 'browse':atlasGroup=v;atlas();break;
       case 'souls':souls();break;
       case 'peek':{const [origin,id]=v.split(',');focusSlot=undefined;peek(id,origin);break;}
@@ -687,10 +750,10 @@
         change(()=>G.setSpell(state,key,target?+target:undefined),'SET・'+G.magic[key].name);
         break;
       }
-      case 'apply':if(G.validDeck(draft)&&G.validSupport(backup)){profile.deck=draft.slice();profile.support=backup.slice();start(state.stage,screen==='port');}break;
+      case 'apply':if(G.validDeck(draft)&&G.validSupport(backup)){profile.deck=draft.slice();profile.support=backup.slice();if(!underway()&&!state.result)state=G.start(state.stage,profile.deck,profile.support);port();}break;
       case 'stage':confirmStage(+v);break;
       case 'start':start(+v);break;
-      case 'deck':editDeck();break;
+
       case 'map':openMap();break;
       case 'move':{
         const [uid,cell]=v.split(',').map(Number);
@@ -708,7 +771,7 @@
   $('meter').onclick=influence;
   $('map').onclick=openMap;
   $('reset').onclick=()=>confirmStage(state.stage);
-  $('deck').onclick=editDeck;
+
   $('help').onclick=()=>show('help','戰鬥指南',[
     ['牌庫','主牌 15 張，全部可以直接選。每回合最多出 1 張，單位與魔法共用次數。滑動底部卡列或點「牌庫」。可略過出牌保留 SP。'],
     ['影響力','雙方起始 5 SP，從第二回合起每回合各 +2。每花 1 SP 可永久提升一色 1 級，本關上限 5。單色 Lv3 先要影響力 3，再付 3 SP。可在卡片上一次補足，或點四色列分配。'],
@@ -718,7 +781,7 @@
     ['直攻 LP','對方沒有存活單位時，普通攻擊改為直攻。每名單位可花 1 SP 使對方失去 1 LP，無視距離與前方隊友。蓋牌不防守。對方仍有活著的單位時，射程不足也不能直攻。雙方適用相同規則。'],
     ['移動與休息','輪到單位時只能選一個指令。移動至己方任一空格或休息都不花 SP，並結束該單位本回合的行動。休息回復最大 HP 的四分之一，無條件進位，最多回到滿血。'],
     ['復活','HP 歸零後原位蓋牌。下回合點蓋牌，付 1 SP 並消耗牌庫同名牌，原卡入墓，滿血復活。不觸發登場被動，不占出牌次數。同名 3 張含首張，最多一般復活 2 次。'],
-    ['支援','前 5 次失去 LP，各立即發動一張支援。點我方支援列查看雙方順序。組牌畫面最上排可調整順序或換牌。全軍效果只作用在當時在場的單位。'],
+    ['支援','前 5 次失去 LP，各立即發動一張支援。點我方支援列查看雙方順序。請在星港編輯牌組，開戰後鎖定。全軍效果只作用在當時在場的單位。'],
     ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或死亡技，不進墓地，也不扣 LP。'],
     ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
     ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。星月每 3 回合升起，暗系攻擊 +6、AG +1。'],
@@ -726,12 +789,12 @@
     ['登場被動','從牌庫召喚時發動一次。換回合、移動與復活都不會重複發動。'],
     ['站位被動','單位在指定排時才能發動。移出該排立即失效，移回即恢復。點卡片查看條件。'],
     ['技能','反應在每回合首次被攻擊受傷且存活時發動。普通攻擊只操作目前這一位，主動技取代普攻。'],
-    ['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
-    ['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
-    ['進度',persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.5.0</p>');
+    state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
+    state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
+    ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.5.1</p>');
   $('log').onclick=()=>{
-    show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
+    show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
     for(const x of logs.slice().reverse()){
       const div=document.createElement('div'), b=document.createElement('b');
@@ -801,10 +864,11 @@
     play(660);
   }
   function animateMove(event){
-    const el=document.querySelector('#ally [data-unit="'+event.actor+'"]');
+    const side=event.snapshot.units.find(u=>u.uid===event.actor)?.side||0;
+    const el=document.querySelector('.unit[data-unit="'+event.actor+'"]');
     const prev=el?.getBoundingClientRect();
-    field(event.snapshot,0);
-    const moved=document.querySelector('#ally [data-unit="'+event.actor+'"]');
+    field(event.snapshot,side);
+    const moved=document.querySelector('.unit[data-unit="'+event.actor+'"]');
     if(!moved||!prev||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
     const target=moved.getBoundingClientRect();
     moved.animate([{transform:'translate('+(prev.left-target.left)+'px,'+(prev.top-target.top)+'px)'},
@@ -838,9 +902,10 @@
     token?.classList.add('acting');
     cue(event.label);
     status(s);
-    if(event.sacrifice)field(s,0);
+    if(event.sacrifice){field(s,0);field(s,1);}
     if(event.lp){
       const marker=$(event.label.startsWith('我')?'army':'opponent');
+      if(marker===$('army'))$('slots').children[5-s.lp[0]]?.classList.add('triggered');
       marker.animate([{background:'#bc5122',transform:'scale(1.12)'},{background:'#061329',transform:'none'}],{duration:700/profile.rate});
     }
     strike(lead,event.changes);
@@ -868,13 +933,18 @@
       lead?.classList.remove('channeling');
     }else await delay(630);
     lead?.classList.remove('acting');token?.remove();
-    if(event.shifted)field(s,1);
+    if(event.shifted){field(s,1);field(s,0);}
     document.querySelectorAll('.popup').forEach(el=>el.remove());
     document.querySelectorAll('.hit,.recover').forEach(el=>el.classList.remove('hit','recover'));
   }
-  async function proceed(choice=null,auto=false){
-    if(busy||state.result)return;
-    const plan=auto?G.autoAttack(state):G.advance(state,choice);
+  async function proceed(choice=null,auto=false,packet=null){
+    if(busy||state.result&&(!state.pvp||state.counted))return;
+    let plan;
+    if(state.pvp){
+      if(!room||!!state.control!==!!packet||auto)return;
+      try{plan=duelPlan(choice,packet);}
+      catch{return broken(room,'對戰指令不一致或連線中斷。');}
+    }else plan=auto?G.autoAttack(state):G.advance(state,choice);
     if(!plan)return;
     hide();busy=true;
     try{
@@ -886,10 +956,11 @@
     }finally{
       $('opening').hidden=true;
       for(const event of plan.events)record(event.log,event.snapshot.round);
-      state=plan.state;history=[];logs=logs.slice(-80);
+      state=plan.state;if(state.pvp)room.base=structuredClone(state);history=[];logs=logs.slice(-80);
       recordFinish();
       busy=false;save();render();
       if(state.result){play(state.result==='win'?'victory':'loss');result();}
+      else if(state.pvp)queueMicrotask(drain);
     }
   }
   $('go').onclick=()=>{

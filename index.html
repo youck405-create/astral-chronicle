@@ -8,8 +8,8 @@
   <title>星界編年史｜Astral Chronicle</title>
   <link rel="icon" href="sigil.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=050">
-  <link rel="stylesheet" href="harbor.css?v=050">
+  <link rel="stylesheet" href="style.css?v=051">
+  <link rel="stylesheet" href="harbor.css?v=051">
   <link rel="preload" href="assets/gate.webp" as="image">
   <link rel="preload" href="assets/port.webp" as="image">
   <link rel="preload" href="assets/knight.webp" as="image">
@@ -19,6 +19,7 @@
     <div class="view" aria-hidden="true"><div class="havenArt"></div><div class="cityArt"></div><div class="heroArt"></div></div>
     <canvas id="flight" aria-hidden="true"></canvas>
     <section id="splash" aria-label="星界編年史">
+      <button id="unmute" hidden>♫　開啟配樂</button>
       <div class="wordmark"><div class="seal"><img src="sigil.svg" alt=""></div>
         <h1>星界編年史</h1><p>ASTRAL CHRONICLE</p>
       </div>
@@ -26,18 +27,17 @@
     </section>
     <section id="harbor" aria-label="星港大廳" hidden>
       <div class="crewbar">
-        <button id="passport" aria-label="旅人資料"></button>
+        <button id="passport" aria-label="選擇英雄頭像"></button>
         <button id="jukebox" aria-label="音樂與音效"></button>
         <button id="replay" aria-label="重播開場"></button>
       </div>
       <div class="portBody">
         <div class="pierName"><small>ASTRAL HARBOR</small><h2>星海空港</h2></div>
-        <button id="atlas"></button>
-        <div class="departure">
-          <div id="boarding"></div>
-          <div class="boardActions"><button id="depart"></button><button id="guide"></button></div>
-        </div>
-        <nav id="concourse" aria-label="星港設施"></nav>
+        <nav id="concourse" aria-label="星港選單">
+          <button id="depart"><span>單人劇情<small id="destination"></small></span></button>
+          <button id="edit">編輯牌組</button>
+          <button id="private">私人區域對戰</button>
+        </nav>
       </div>
     </section>
   </div>
@@ -64,11 +64,11 @@
       <div id="cue" role="status"></div>
     </section>
     <section class="field ally" id="ally" aria-label="我方陣容"></section>
-    <div class="line ally"><b id="army">我方</b><button id="note" aria-label="雙方支援順序"></button></div>
+    <button class="supportBar ally" id="note" aria-label="查看雙方支援順序"><span><b id="army"></b><small id="assist"></small></span><span id="slots"></span></button>
     <section class="tray">
       <div class="handbar">
         <span id="sp"></span><button id="meter" aria-label="分配陣營影響力"></button>
-        <button id="deck">組牌</button>
+
       </div>
       <div class="rack"><button id="setZone" aria-label="魔法 SET 區"></button><div id="hand" aria-label="主牌，橫向滑動選牌"></div></div>
       <div class="actions">
@@ -87,8 +87,10 @@
     </div>
   </dialog>
   <noscript>請啟用 JavaScript 來遊玩星界編年史。</noscript>
-  <script src="engine.js?v=050"></script>
-  <script src="voyage.js?v=050"></script>
-  <script src="game.js?v=050"></script>
+  <script src="engine.js?v=051"></script>
+  <script src="voyage.js?v=051"></script>
+  <script src="duel.js?v=051"></script>
+  <script src="peer.js?v=051"></script>
+  <script src="game.js?v=051"></script>
 </body>
 </html>

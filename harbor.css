@@ -33,8 +33,8 @@ body:not([data-screen=battle]) .sky{background:linear-gradient(#020c1da6,#02091e
 .arrived #begin{animation:unfold .8s ease-out both}
 #harbor{display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 4% max(10px,env(safe-area-inset-bottom));background:linear-gradient(180deg,#030a21a1,transparent 25%,transparent 54%,#06133755 62%,#040a21de 84%,#040a1c 100%);overflow:auto;scrollbar-width:none}
 .crewbar{display:flex;align-items:center;gap:8px}
-.crewbar button,#atlas,#guide,#concourse button span{border:1px solid var(--trim);background:var(--blueglass);box-shadow:inset 0 0 0 2px #09132f,0 3px 9px #08091455;color:#ffe3a0}
-.crewbar button:not(#passport),#atlas{height:41px;width:41px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none}
+.crewbar button,#passport{border:1px solid var(--trim);background:var(--blueglass);box-shadow:inset 0 0 0 2px #09132f,0 3px 9px #08091455;color:#ffe3a0}
+.crewbar button{height:41px;width:41px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none}
 #passport{display:flex;align-items:center;gap:9px;flex:1;border-radius:32px 7px 7px 32px;text-align:left;min-height:60px;padding:3px 7px 3px 3px}
 .portraitCoin{position:relative;display:inline-block;isolation:isolate;width:50px;aspect-ratio:1;border:2px solid #f2cd81;overflow:hidden;border-radius:50%;flex:none;background:#1a3356}
 #passport b{font:bold 16px var(--serif);color:#fff9e9}
@@ -44,38 +44,26 @@ body:not([data-screen=battle]) .sky{background:linear-gradient(#020c1da6,#02091e
 .pierName{position:absolute;top:6%;left:0;text-shadow:0 1px 4px #0c1c42,0 1px 12px #020720}
 .pierName h2{font:bold clamp(24px,6.7vw,36px) var(--serif);color:#fff8de;letter-spacing:.14em}
 .pierName small{font-size:10px;letter-spacing:.21em}
-#atlas{position:absolute;right:0;top:6%;width:48px;height:48px;border-radius:10px;gap:3px}
-#atlas span{position:absolute;bottom:-20px;font:bold 12px/1.6 system-ui;width:54px;background:#081631d9;border-radius:3px;color:#fff0c7}
-.departure{border:1px solid var(--trim);background:linear-gradient(145deg,#132b49e8,#08132bf5 58%,#132543eb);border-radius:11px;box-shadow:0 7px 25px #07102b55,inset 0 0 0 3px #03112799;overflow:hidden}
-#boarding{width:100%;padding:13px 16px 11px;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;color:#ffdfa2}
-#boarding small{font:600 11px system-ui;color:#ffd995;letter-spacing:.16em}
-#boarding strong{font:bold clamp(22px,5vw,30px)/1.55 var(--serif);letter-spacing:.09em;color:white}
-#boarding .route{flex:1;display:flex;gap:6px;align-items:center;justify-content:flex-end}
-#boarding .route i{width:8px;aspect-ratio:1;border:1px solid #b7c7e3;transform:rotate(45deg)}
-#boarding .route .done{background:#84e4ff}
-#boarding .route .here{border-color:#ffe1a3;background:#ffe1a3;box-shadow:0 0 9px #ffcd6a}
-.boardActions{display:flex;gap:8px;border-top:1px solid #b6c7ff33;padding:11px}
-.boardActions button{border-radius:6px;font-weight:700;min-height:clamp(46px,6.3dvh,61px);display:flex;align-items:center;justify-content:center;gap:6px}
-#depart{flex:1.55;background:linear-gradient(#ffeab1,#dfaa5c);border:1px solid #fff0bf;color:#37261f;font:800 18px var(--serif);letter-spacing:.09em;box-shadow:inset 0 0 0 2px #95692557}
-#guide{flex:1;color:#def0ff;border-color:#a8ccf379;font-size:14px;background:linear-gradient(#24466c,#112a4d)}
-#concourse{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:clamp(12px,2dvh,22px) -1% 2px}
-#concourse button{display:grid;justify-items:center;gap:5px;color:#fff1cf;font-size:clamp(11px,3vw,14px);white-space:nowrap}
-#concourse button span{display:grid;place-items:center;border-radius:10px;width:min(100%,58px);aspect-ratio:1;color:#ffdda0;background:linear-gradient(155deg,#284666,#0c1831 80%)}
-#concourse svg{width:61%;height:61%;stroke-width:1.45;filter:drop-shadow(0 1px 4px #f5be5d40)}
-#concourse button:nth-child(even) svg{color:#a5e8ff}
+#concourse{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:max(12px,2dvh);padding:12px;border:1px solid #d5b06ba6;background:linear-gradient(150deg,#162741eb,#050e23ee);border-radius:14px;box-shadow:0 6px 24px #01081cd6,inset 0 0 0 3px #04112a}
+#concourse button{display:flex;align-items:center;justify-content:center;gap:7px;font:700 clamp(14px,4vw,19px) var(--serif);color:#f7f4ea;background:linear-gradient(155deg,#224568,#10233e);border:1px solid #92b7de94;box-shadow:inset 0 0 0 2px #0d2135;border-radius:7px;min-height:clamp(52px,7.3dvh,72px)}
+#concourse svg{color:#ffdf9a;width:1.4em;height:1.4em}
+#concourse #depart{grid-column:1/-1;min-height:clamp(68px,10dvh,95px);font-size:clamp(21px,5.5vw,27px);color:#392316;letter-spacing:.12em;background:linear-gradient(165deg,#fff2c7,#f6cf80 65%,#db9e51);border-color:#fff2ca;box-shadow:inset 0 0 0 3px #996c394a,inset 0 0 15px #fff1b8}
+#depart svg{color:#59402b}
+#destination{color:#583a23;font:600 12px system-ui;letter-spacing:.08em;margin-top:3px}
 #home{color:#ffe5ae;font:700 13px var(--serif);border-color:#d6b37499}
 @media(max-width:355px){
  #passport{gap:5px}#passport small{font-size:10px}.portraitCoin{width:40px}
- .crewbar button:not(#passport){width:36px;height:36px}.crewbar{gap:5px}
- #boarding{padding:10px 12px}.boardActions{padding:8px}#guide{font-size:12px}#depart{font-size:16px}
+ .crewbar button{width:36px;height:36px}.crewbar{gap:5px}
+ #concourse{gap:6px;padding:8px}#concourse button{gap:4px;font-size:13px}
+
 }
 @media(max-aspect-ratio:1/2){.view .heroArt{background-position:55% 42%}.view .havenArt{background-position:57% 42%}}
 @media(max-height:550px) and (orientation:landscape){
  #haven{width:100%;max-width:860px}
  .view>div{background-position:50% 23%}.view .heroArt{background-position:40% 12%}
- .portBody{min-height:0;align-items:flex-end}.crewbar{width:320px}.departure,#concourse{width:50%;min-width:310px}
- #atlas{right:auto;left:0;top:40%}#concourse{margin:9px 0 0}
- #concourse button span{max-width:37px}#boarding{padding-block:6px}
+ .portBody{min-height:0;align-items:flex-end}.crewbar{width:320px}#concourse{width:50%;min-width:310px}
+ #concourse{margin:5px 0 0}
+ .pierName{top:0}
 }
 /* Field guide and the two-column battle card */
 #panel[data-page=card]{border-color:#d4b775;background:linear-gradient(145deg,#1f3c59,#0f1b35 38%,#061024)}
@@ -116,3 +104,40 @@ body:not([data-screen=battle]) .sky{background:linear-gradient(#020c1da6,#02091e
  .scan.item .mini{width:16%}
  .book>div{font-size:12.5px}
 }
+/* Support cards stay separate from the playable hand. */
+.supportBar{display:grid;grid-template-columns:22% 1fr;align-items:stretch;gap:4px;margin:2px 0;padding:3px 4px 3px 0;border:1px solid #bc9f72ac;border-radius:8px;background:linear-gradient(130deg,#132f4e,#09132b 67%);box-shadow:inset 0 0 6px #06142f;white-space:nowrap}
+.supportBar>span:first-child{align-self:center}
+#army{font:700 clamp(12px,3.7vw,18px)/1.2 system-ui;color:#84edff}
+#assist{font:600 clamp(10px,3vw,14px)/1.5 system-ui;color:#ffdf9c;letter-spacing:0}
+#slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#slots>i{position:relative;isolation:isolate;overflow:hidden;border-radius:5px;border:1px solid #9daed0ae;font-style:normal;box-shadow:0 2px 4px #030b1e}
+#slots .art:before{top:35%;transform:translateY(-35%)}
+#slots strong{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#030c1dee 45%);padding-top:5px;font-size:clamp(10px,3vw,14px);line-height:1.35}
+#slots em{background:#0e1931df;font:700 10px/1.35 system-ui;color:#eef8ff;padding:0 3px;border-bottom-right-radius:4px;position:absolute;left:0;top:0}
+#slots .next{border-color:#ffe090;box-shadow:0 0 0 1px #ffe9b0,0 0 8px #e3b64f}
+#slots .next em{background:#ffe3a2;color:#452905}
+#slots .next strong{color:#fff0be}
+#slots .spent{opacity:.58;filter:grayscale(1);text-decoration:none}
+#slots .spent em{width:100%;background:#041129ea}
+#slots .triggered{animation:soul .72s ease-out}
+@keyframes soul{0%,45%{box-shadow:0 0 16px #ffdd79;opacity:1;filter:brightness(1.7);transform:translateY(-5px)}}
+.supportEdit{border:1px solid #c9a66799;border-radius:9px;background:linear-gradient(140deg,#2c3044,#111e34);padding:7px;margin-bottom:12px}
+.supportEdit .grid5{margin-bottom:0}
+.supportEdit .tile{border-color:#c6a165}
+#panel[data-page=support] .selected{border-color:#ffd982;background:#41362a}
+#panel textarea{display:block;width:100%;resize:none;border-radius:8px;padding:10px;margin:9px 0;color:#def2ff;background:#06132a;border:1px solid #5787b7;font:14px/1.4 monospace;overflow-wrap:anywhere;user-select:text}
+#panel textarea[readonly]{color:#ffdf9f}
+#connectInfo{color:#90e7ff;font-size:14px;margin:8px 0}
+#panel[data-page=pair] button{min-height:44px}
+#panel[data-page=pair] .desc{margin:8px 0}
+#panel .pairTitle{display:flex;align-items:center;gap:8px;margin-top:14px;color:#ffdf9d}
+@media(max-height:660px){.supportBar{padding-block:2px}#slots{gap:3px}.field .unit .life,.field.ally .unit .life{font-size:10px}.field .unit .hp{height:3px;margin-top:0}}
+.portraits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 16px}
+.portraits .tile{aspect-ratio:1/1.1}
+.portraits .tile b{font-size:15px;padding:16px 0 6px}
+.portraits .tile.equipped:after{content:'使用中';position:absolute;top:5px;right:5px;background:#f7dd98;color:#31270f;border-radius:4px;font-size:11px;padding:3px}
+.atlasBtn{padding:6px 12px;float:right;font-size:13px;margin:6px 6px 2px}
+.supportEdit b{color:#ffe098}
+.supportEdit .sub{clear:both}
+#unmute:not([hidden]){position:absolute;right:5%;bottom:5%;border:1px solid #f9d68e99;border-radius:25px;background:#040c23bf;color:#ffe4ad;padding:10px 16px}
+#panel .atlasBtn{width:auto;min-height:31px;padding-inline:11px;float:right;margin:4px 4px 0}
