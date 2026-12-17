@@ -8,8 +8,8 @@
   <title>星界編年史｜Astral Chronicle</title>
   <link rel="icon" href="sigil.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=062">
-  <link rel="stylesheet" href="harbor.css?v=062">
+  <link rel="stylesheet" href="style.css?v=063">
+  <link rel="stylesheet" href="harbor.css?v=063">
   <link rel="preload" href="assets/gate.webp" as="image">
   <link rel="preload" href="assets/port.webp" as="image">
   <link rel="preload" href="assets/knight.webp" as="image">
@@ -61,7 +61,11 @@
       <span class="foeTitle">敵方</span><b id="opponent"></b><b id="foeSP"></b>
       <span id="foeColors"></span><small id="foeSet"></small><span aria-hidden="true" class="more">›</span>
     </button>
-    <section class="field enemy" id="enemy" aria-label="敵方陣容"></section>
+    <div class="territory" id="enemyLand">
+      <button class="moonStrip" id="enemyMoon" hidden></button>
+      <div class="moonSky" aria-hidden="true"><span class="orbit"></span><span class="stars"></span></div>
+      <section class="field enemy" id="enemy" aria-label="敵方陣容"></section>
+    </div>
     <section class="middle">
       <div class="supportPair">
         <button class="supportBar enemy" id="foeNote">
@@ -79,7 +83,11 @@
         <div id="cue" role="status"></div>
       </div>
     </section>
-    <section class="field ally" id="ally" aria-label="我方陣容"></section>
+    <div class="territory" id="allyLand">
+      <button class="moonStrip" id="allyMoon" hidden></button>
+      <div class="moonSky" aria-hidden="true"><span class="orbit"></span><span class="stars"></span></div>
+      <section class="field ally" id="ally" aria-label="我方陣容"></section>
+    </div>
     <section class="tray">
       <div class="handbar">
         <span id="sp"></span><button id="meter" aria-label="分配陣營影響力"></button>
@@ -102,10 +110,10 @@
     </div>
   </dialog>
   <noscript>請啟用 JavaScript 來遊玩星界編年史。</noscript>
-  <script src="engine.js?v=062"></script>
-  <script src="voyage.js?v=062"></script>
-  <script src="duel.js?v=062"></script>
-  <script src="peer.js?v=062"></script>
-  <script src="game.js?v=062"></script>
+  <script src="engine.js?v=063"></script>
+  <script src="voyage.js?v=063"></script>
+  <script src="duel.js?v=063"></script>
+  <script src="peer.js?v=063"></script>
+  <script src="game.js?v=063"></script>
 </body>
 </html>

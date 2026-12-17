@@ -10,13 +10,16 @@
       if(p===me||p.support!==undefined)check(G.validSupport(p.support)&&p.support.every(k=>typeof k==='string'));
     }
     const s=G.start(0,me.deck,me.support);
+    s.enemyMoonLead=G.moonLead(other.deck);
+    s.enemyNight=s.enemyMoonLead?1:0;
     s.support[1]=other.support?.slice()||Array(5).fill(null);
     return Object.assign(s,{pvp:true,pending:other.deck.slice(),enemyFallen:[],enemyPlayed:null,
       enemySpellRound:0,enemyChain:0,control:+guest,first:+guest,prepared:false,seq:0});
   }
   function flip(s){
     for(const [a,b] of [['sp','enemySP'],['deck','pending'],['played','enemyPlayed'],['fallen','enemyFallen'],
-      ['chain','enemyChain'],['spellRound','enemySpellRound'],['levels','enemyLevels'],['blaze','enemyBlaze']]){
+      ['chain','enemyChain'],['spellRound','enemySpellRound'],['levels','enemyLevels'],['blaze','enemyBlaze'],
+      ['night','enemyNight'],['moonSource','enemyMoonSource'],['moonLead','enemyMoonLead']]){
       if(a in s||b in s)[s[a],s[b]]=[s[b],s[a]];
     }
     for(const k of ['control','first','windSide'])if(k in s)s[k]=1-s[k];

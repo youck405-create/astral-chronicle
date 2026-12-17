@@ -228,6 +228,10 @@
       if(key==='direct')voice(fx,100,t+.16,.5,.19,'triangle',.01,38);
     }else if(key==='step')voice(fx,288,t,.22,.085,'triangle',.02,725);
     else if(key==='heal')ring([71,74,78]);
+    else if(key==='moon'){
+      voice(fx,hz(50),t,1.45,.085,'sine',.12);
+      ring([69,76,81,84,88],.135);
+    }
     else if(key==='gate')ring([62,69,76,78,81],.1);
     else if(key==='victory')ring([62,66,69,74,78,81],.115);
     else if(key==='loss')ring([62,59,54,47],.18);

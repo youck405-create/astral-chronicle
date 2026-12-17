@@ -132,4 +132,22 @@ with sync_playwright() as pw:
     assert not errors,errors
     print('Complete peer match, all five support triggers and both results OK')
     print('Real two-peer deploy, direct attack, support, movement, combat, disconnect and restore OK')
+    for p in (a,b):do(p,'port')
+    tap(b,'#edit');do(b,'presets');do(b,'preset',3);do(b,'apply')
+    for p in (a,b):tap(p,'#private')
+    do(a,'host');do(b,'join')
+    b.locator('#pasteCode').fill(code(a));do(b,'answer')
+    a.locator('#pasteCode').fill(code(b));do(a,'accept')
+    def moon(turns):
+        for p,lit,dim in [(a,'#enemyMoon','#allyMoon'),(b,'#allyMoon','#enemyMoon')]:
+            p.locator(lit).wait_for()
+            assert f'剩 {turns} 回合' in p.locator(lit).inner_text() and not p.locator(dim).is_visible()
+    moon(1)
+    tap(a,'#go');wait(b,'我方部署')
+    tap(b,'[data-card=night]');do(b,'fund');do(b,'cast');tap(b,'#go')
+    for p in (a,b):p.wait_for_function("document.getElementById('round').textContent.includes('2')")
+    wait(a,'對方部署');wait(b,'我方部署')
+    moon(3)
+    assert not errors,errors
+    print('Guest opens moon and sets a three-round moon only on their half on both devices')
     browser.close()

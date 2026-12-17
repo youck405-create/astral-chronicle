@@ -94,7 +94,9 @@
   function embark(){
     hide();
     if(!excursion){state.locked=true;save();}
-    navigate('battle');render();play('gate');
+    for(const land of document.querySelectorAll('.territory'))land.classList.remove('moonlit','rising');
+    navigate('battle');render();
+    if(!document.querySelector('.moonlit'))play('gate');
     if(state.result)result();
   }
   function recordFinish(){
@@ -266,6 +268,10 @@
         profile.deck=p.deck;profile.support=p.support;state=data.state;
         if(Array.isArray(data.logs))logs=data.logs.filter(x=>Number.isSafeInteger(x?.round)&&typeof x.text==='string').slice(-120);
         if(Array.isArray(data.history))history=data.history.filter(x=>valid(x?.state)&&!x.state.result&&x.length>=0&&x.state.stage===state.stage&&x.state.round===state.round&&Number.isInteger(x.length)).slice(-30);
+        if(!underway()&&!state.result&&state.moonLead===undefined){
+          state.moonLead=G.moonLead(state.deck);
+          if(state.moonLead)state.night=1;
+        }
         saved=state.round>1||state.played||history.length||state.queue;
       }else if(Array.isArray(p.deck)&&p.deck.length===4&&p.deck.every(id=>G.unitIds.includes(id))){
         const expanded=[...p.deck,...first.deck].slice(0,15);
@@ -289,7 +295,7 @@
   function unit(s,u) {
     const c=G.info(u), pos=u.cell+1, tier=c.colors?.includes('beast')?G.fireRank(s,u):0,rank=u.stop>=s.round?'停 '+(u.stop-s.round+1):u.token?'衍生':tier?'↑'+tier:'';
     const label=c.name+'，'+G.rows[G.row(u.cell)]+'第 '+pos+' 格，生命 '+u.hp+'，速度 '+G.speed(s,u);
-    return '<button class="unit '+faction(u.id)+(s.queue?.[0]===u.uid?' current':'')+'" '+(u.id==='king'?'data-king ':'')+'data-unit="'+u.uid+'" data-pos="'+pos+'" aria-label="'+label+'">'+
+    return '<button class="unit '+faction(u.id)+(s.queue?.[0]===u.uid?' current':'')+'" '+(c.colors?.includes('moon')?'data-lunar ':'')+(u.id==='king'?'data-king ':'')+'data-unit="'+u.uid+'" data-pos="'+pos+'" aria-label="'+label+'">'+
       '<span class="face">'+art(u.id)+'</span><span class="tag">'+pos+'</span>'+
       '<span class="name">'+c.name+'</span><span class="life">'+u.hp+' / '+c.hp+'</span>'+
       '<span class="hp"><i style="width:'+100*u.hp/c.hp+'%"></i></span>'+
@@ -317,7 +323,50 @@
     $('cue').textContent=text.replace(' ・ ','\n');
     $('cue').scrollTop=0;
   }
+  function moonSource(s,side){
+    const lead=side?s.enemyMoonLead:s.moonLead;
+    if(s.round===1&&lead&&G.cards[lead]?.startMoon)return side?'英雄引月':G.cards[lead].name+'・開局引月';
+    if((side?s.enemyNight:s.night)>=s.round){
+      const source=side?s.enemyMoonSource:s.moonSource;
+      return source==='lock'?'月冕女巫・鎖月':source==='night'?'永夜帷幕':'魔法或主動技能';
+    }
+    return '每 3 回合自然升起';
+  }
+  function moonField(s,side){
+    const key=side?'enemy':'ally',land=$(key+'Land'),strip=$(key+'Moon');
+    const turns=G.moonTurns(s,side);
+    // Only light the half where the effect was invoked or a dark card can benefit.
+    const visible=turns>0&&((side?s.enemyNight:s.night)>=s.round||
+      (side?s.pending:s.deck).some(id=>G.cards[id].colors?.includes('moon'))||
+      [...s.units,...s.closed].some(u=>u.side===side&&G.info(u).colors?.includes('moon')));
+    const until=s.round+turns-1;
+    const rise=visible&&(!land.classList.contains('moonlit')||until>Number(land.dataset.until));
+    land.dataset.until=until;
+    land.classList.toggle('moonlit',visible);
+    land.dataset.turns=turns;
+    strip.hidden=!visible;strip.disabled=busy;
+    if(!visible)return false;
+    strip.innerHTML='<b>☾ 星月升起</b><span>暗系 攻擊 +6　速度 +1</span><strong>剩 '+turns+' 回合 ›</strong>';
+    if(rise&&screen==='battle'){
+      land.classList.remove('rising');
+      void land.offsetWidth;
+      land.classList.add('rising');
+    }
+    return rise;
+  }
+  function moonInfo(side){
+    const n=G.moonTurns(state,side);
+    show('moon','星月升起','<div class="item">'+mini('night')+'<span><b>'+(side?'敵方':'我方')+'半場　剩 '+n+' 回合</b>'+
+      '<span class="sub">'+moonSource(state,side)+'，持續至第 '+(state.round+n-1)+' 回合結束。</span></span></div>'+
+      '<p class="bill">此半場的暗系單位攻擊 +6、速度 +1，包含混色卡。已排定的行動順序不變。</p>'+
+      '<p class="desc">主牌編入銀夜公女或噬月狼衛，第 1 回合免費引月。每逢第 3、6、9… 回合，雙方自然升起 1 回合。</p>'+
+      '<p class="desc">鎖月立即生效至下回合結束。永夜帷幕從開牌回合起持續 3 回合。多個來源取最晚結束時間，加成不疊加。</p>');
+  }
+  $('allyMoon').onclick=()=>moonInfo(0);
+  $('enemyMoon').onclick=()=>moonInfo(1);
   function status(s){
+    const ownRise=moonField(s,0),foeRise=moonField(s,1);
+    if(screen==='battle'&&(ownRise||foeRise))play('moon');
     $('opponent').innerHTML=s.lp[1]+' LP<span class="pips">'+Array.from({length:6},(_,i)=>'<i class="'+(i<s.lp[1]?'lit':'')+'"></i>').join('')+'</span>';
     $('foeSP').textContent=s.enemySP+' SP';
     $('foeColors').innerHTML=enemyColors(s);
@@ -333,8 +382,7 @@
     const lp=s.lp[side],left=remainingSupport(lp),used=5-left;
     const life=$(side?'foeLife':'army'),bar=$(side?'foeNote':'note');
     const slots=$(side?'foeSlots':'slots');
-    life.textContent=(side?'敵 ':'我 ')+lp+' LP'+(!side&&G.moon(s)?' ☾':'');
-    life.classList.toggle('night',!side&&G.moon(s));
+    life.textContent=(side?'敵 ':'我 ')+lp+' LP';
     $(side?'foeAssist':'assist').textContent='支援 '+left+'/5';
     bar.setAttribute('aria-label',(side?'敵方':'我方')+' '+lp+' LP，支援剩 '+left+' 張。'+(side?'查看敵方戰況':'查看我方支援順序'));
     slots.innerHTML=Array.from({length:5},(_,i)=>{
@@ -497,6 +545,7 @@
   function summary(c){
     if(c.spell)return '<span class="sub"><b>魔法</b>　'+c.text+'</span>';
     const extra=[];
+    if(c.startMoon)extra.push('開局引月');
     if(c.open)extra.push('開場 '+G.openings[c.open][0]);
     if(c.entry)extra.push('登場 '+G.entries[c.entry][0]);
     if(c.active)extra.push('主動 '+G.actions[c.active][0]+' '+G.actions[c.active][1]+' SP');
@@ -553,6 +602,7 @@
       if(!u?.side)lines.push(['支援技能',support+' · LP 1','輪到此卡扣 LP 時，'+description]);
       if(c.open){
         const [title,text]=G.openings[c.open];
+        if(c.startMoon)lines.push(['開場技能','開局引月','編入主牌即生效。第 1 回合己方星月升起，免 SP、無須上場，多張不疊加。']);
         lines.push(['開場技能',title,'回合開始時，'+text.replace(/^本回合/,'')]);
       }
     }
@@ -606,6 +656,11 @@
     if(id==='king')html+='<p class="bill">第五關首領。免疫天秤裁決、星晶分解、潮汐回溯與推移，零度時停只影響一回合。</p>';
     if(!c.cost)html+='<p class="desc"><b>'+c.skill+'</b>　'+c.text+'</p>';
     if(c.cost)html+=skillBook(c,u);
+    if(c.colors?.includes('moon')){
+      const turns=G.moonTurns(state,u?.side||0);
+      const live=screen==='battle'&&turns?'（剩 '+turns+' 回合'+(u?'，已計入數值':'')+'）':'';
+      html+='<p class="moonHint">☾ 星月升起時，暗系攻擊 +6、速度 +1。'+live+'</p>';
+    }
     if(c.colors?.includes('beast'))html+='<p class="sub">火影響力達 '+(c.cost+1)+' 時升一階。每階攻擊 +4，最多兩階。</p>';
     if(c.colors?.includes('crystal'))html+='<p class="sub">施法回合攻擊 +3，連續回合施法改為 +6。</p>';
     if(c.hero)html+='<p class="sub">同名英雄可編 3 張，己方場上限 1 名。'+
@@ -725,7 +780,10 @@
   function start(i) {
     hide(); state=G.start(i,profile.deck,profile.support); history=[]; logs=[]; record(G.stages[i].story);
     state.locked=true;save();
-    if(screen==='battle'){render();play();}else embark();
+    if(screen==='battle'){
+      for(const land of document.querySelectorAll('.territory'))land.classList.remove('moonlit','rising');
+      render();if(!state.moonLead)play();
+    }else embark();
     if(i===G.stages.length-1){
       const boss=document.querySelector('[data-king]');
       boss?.classList.add('arrive');
@@ -872,7 +930,7 @@
       case 'summon':{
         const [id,cell]=v.split(',');
         const c=G.cards[id];
-        change(()=>G.deploy(state,id,+cell),c.name+(c.open?'登場 ・ 下回合開場':c.entry?'・登場被動 '+G.entries[c.entry][0]:'登場'));
+        change(()=>G.deploy(state,id,+cell),c.name+(c.open?'登場 ・ 下回合'+G.openings[c.open][0]:c.entry?'・登場被動 '+G.entries[c.entry][0]:'登場'));
         break;
       }
     }
@@ -895,7 +953,8 @@
     ['支援','前 5 次失去 LP，各立即發動一張支援。戰場中央上排為敵方卡背，下排為我方支援。灰色打叉代表已用，金框是我方下一張。點我方可查看順序，點敵方只顯示公開戰況。請在星港編輯牌組，開戰後鎖定。全軍效果只作用在當時在場的單位。'],
     ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或離場被動，不進墓地，也不扣 LP。'],
     ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
-    ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。星月每 3 回合升起，暗系攻擊 +6、AG +1。'],
+    ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。'],
+    ['星月升起','暗系攻擊 +6、速度 +1，含混色。主牌有噬月狼衛或銀夜公女，首回合自動生效。每 3 回合自然升起一次。鎖月與永夜帷幕只延續己方場地，時間取較長，不疊加。點半場上方的星月列查看剩餘時間。'],
     ['英雄開場','每個陣營都有英雄，只有英雄擁有開場技能。每次換回合先結算 SET 魔法，再由存活的英雄依當下 AG 從高到低各發動一次，同速隨機。召喚當下不發動。'],
     ['登場被動','從牌庫召喚時發動一次。換回合、移動與復活都不會重複發動。'],
     ['站位被動','依卡面指定格、橫排或直列發動。移出立即失效，移回即恢復。點卡片查看條件。'],
@@ -903,7 +962,7 @@
     state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.6.2</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.6.3</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
