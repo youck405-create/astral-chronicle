@@ -285,7 +285,7 @@
       const u=G.at(s,side,cell);
       if(u)return unit(s,u);
       const v=G.down(s,side,cell);
-      if(v)return '<button class="closed" data-closed="'+v.uid+'">'+art(v.id)+'<span>'+G.info(v).name+'</span><b>'+(!side&&!G.revival(s,v)?'復活 1 SP':'蓋牌')+'</b></button>';
+      if(v)return '<button class="closed" data-closed="'+v.uid+'">'+art(v.id)+'<span>'+G.info(v).name+'</span><b>'+(!side&&!G.revival(s,v)?'復活 '+G.reviveCost(v)+' SP':'蓋牌')+'</b></button>';
       const label=G.rows[G.row(cell)]+' '+(cell+1);
       if(side||s.result||s.queue||s.control)return '<span class="slot vacant" data-pos="'+(cell+1)+'">'+label+'</span>';
       return '<button class="slot" data-slot="'+cell+'" data-pos="'+(cell+1)+'" aria-label="召喚至'+label+'">'+icon('plus')+label+'</button>';
@@ -331,17 +331,21 @@
     const v=state.closed.find(u=>u.uid===uid);
     if(!v)return;
     const count=(v.side?state.pending:state.deck).filter(id=>id===v.id).length;
-    const reason=G.revival(state,v);
+    const reason=G.revival(state,v),cost=G.reviveCost(v),limit=G.info(v).special?.recycle;
+    const remaining=limit-(state.recycled?.[v.side]?.[v.id]||0);
     let html='<p>第 '+(v.cell+1)+' 格 ・ HP 0'+(state.pvp&&v.side?'':' ・ 同名牌剩 '+count+' 張')+'</p>';
     if(!v.side&&!state.control&&!state.result&&!state.queue&&v.round<state.round){
-      html+='<p class="desc">消耗 1 SP 和一張同名牌，在原位回滿 HP。倒下的牌入墓，不會再次觸發登場被動，不占出牌次數。</p>'+
-        '<div class="row">'+button(reason||'原地復活　1 SP','revive',uid,!!reason)+'</div>'+
-        '<div class="row">'+button('放棄復活　−1 LP','release',uid,false,'secondary')+'</div>';
+      html+='<p class="desc">消耗 '+cost+' SP 和一張同名牌，在原位回滿 HP。倒下的牌入墓，不會再次觸發登場被動，不占出牌次數。</p>'+
+        '<div class="row">'+button(reason||((cost?'原地復活':'重生')+'　'+cost+' SP'),'revive',uid,!!reason)+'</div>'+
+        '<div class="row">'+button(!count&&remaining>0&&state.lp[0]>1?'退場並復甦　−1 LP':'放棄復活　−1 LP','release',uid,false,'secondary')+'</div>';
     }else html+='<p class="desc">倒下時變成蓋牌。下回合準備時決定復活或退場。</p>';
     show('closed','蓋牌 ・ '+G.info(v).name,html);
   }
   function commands(u){
     const c=G.info(u),direct=G.undefended(state,1),heal=G.restHP(u);
+    if(state.ride===u.uid)return '<button class="turnFace '+faction(u.id)+'" data-unit="'+u.uid+'">'+art(u.id)+'<b>'+c.name+'</b></button>'+
+      '<div class="commands riding">'+button(icon('move')+'騎射移動','relocate',u.uid,false,'primary relocate')+
+      button('留在原位','hold',u.uid,false,'secondary')+'</div>';
     const hit=direct?button(icon('direct')+'直攻 LP<small>'+(state.sp?'1 SP':'需 1 SP')+'</small>','direct',u.uid,!state.sp,'primary direct')
       :'<button data-attack="'+u.uid+'" class="primary">'+icon('go')+'普通攻擊</button>';
     return '<button class="turnFace '+faction(u.id)+'" data-unit="'+u.uid+'">'+art(u.id)+'<b>'+c.name+'</b></button>'+
@@ -358,7 +362,7 @@
     const closed=state.closed.filter(v=>!v.side&&v.round<state.round);
     if(!closed.length)return proceed();
     show('confirm','尚有 '+closed.length+' 張蓋牌','<p>直接開始會放棄復活，每張退場扣 1 LP。</p>'+
-      closed.map(v=>button(mini(v.id)+'<span>'+G.info(v).name+' ・ '+(G.revival(state,v)||'可復活　1 SP')+'</span>','closed',v.uid,false,'item')).join('')+
+      closed.map(v=>button(mini(v.id)+'<span>'+G.info(v).name+' ・ '+(G.revival(state,v)||'可復活　'+G.reviveCost(v)+' SP')+'</span>','closed',v.uid,false,'item')).join('')+
       '<div class="row">'+button('返回','cancel','',false,'secondary')+button('放棄並開始','battle')+'</div>');
   }
   function render(message){
@@ -385,7 +389,7 @@
     $('spell').innerHTML=icon('deck')+'牌庫 '+s.deck.length;
     $('spell').disabled=busy||!!s.result||!!s.queue;
     const direct=turn&&G.undefended(s,1);
-    const count=direct||s.pvp?1:G.remaining(s).length;
+    const count=direct||s.pvp||s.ride?1:G.remaining(s).length;
     $('spell').hidden=$('undo').hidden=!!turn;
     $('inspect').hidden=!turn;
     $('inspect').disabled=busy;
@@ -407,6 +411,7 @@
     for(const id of ['home','map','reset','help','log','note'])$(id).disabled=busy;
     if(excursion)$('reset').disabled=$('map').disabled=true;
     for(const id of ['enemy','ally','hand','order'])$(id).inert=busy||!!(s.control&&!s.result&&id==='hand');
+    if(s.ride&&turn&&!busy)message='騎射 ・ 攻擊後可移動一次，或留在原位';
     cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+(direct?' ・ 直攻無視距離':' ・ 選擇行動'):s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 等待行動'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
   }
   function show(kind,title,html) {
@@ -443,15 +448,16 @@
   function canRaise(k){return state.sp>0&&state.levels[k]<5&&!state.result;}
   function face(c,u){
     const group=G.groups[c.faction],level=c.cost||c.level;
-    const kind=c.spell?'魔法':u?.token?'衍生物':c.open?'英雄':!c.cost?'魔物':'單位';
+    const kind=u?.token?'衍生物':c.hero?'英雄':c.cost?'一般':c.id==='king'?'劇情首領':'魔物';
+    const req=Object.entries(c.need).map(([k,n])=>colorName(k)+n).join('＋')||'無';
     const stats=c.spell?[]:[
-      ['HP','生命',u?u.hp+'/'+c.hp:c.hp],['LP','支援','—'],['AT','攻擊',u?G.attack(state,u):c.atk],
+      ['HP','生命',u?u.hp+'/'+c.hp:c.hp],['LP','支援',c.support&&!u?.token?1:'—'],['AT','攻擊',u?G.attack(state,u):c.atk],
       ['DF','防禦',u?G.defense(state,u):c.armor],['AGI','速度',u?G.speed(state,u):c.speed],['RNG','射程',c.range]
     ];
     return '<div class="identity '+faction(c.id)+'"><div class="illustration">'+art(c.id)+'<b>Lv. '+level+'</b></div>'+
       '<div class="facts"><div>'+crest(c.id)+' '+(group?group[0]:'星門魔物')+'</div><h3>'+c.name+'</h3>'+
-      '<p>'+kind+'　'+(c.cost?c.cost+' SP':'Lv. '+level)+'</p>'+
-      (c.cost?'<p class="req">'+needText(c)+'</p>':'')+
+      '<p class="costLine"><span>影響力：<b>'+req+'</b></span><span>消耗：<b>SP'+level+'</b></span></p>'+
+      '<p class="kind">'+(c.spell?'類型：魔法':'單位：'+kind)+'</p>'+
       (c.spell?'<p class="req">SET ・ 換回合開牌</p>':'<div class="numbers">'+stats.map(([tag,label,val])=>'<div><span>'+tag+' '+label+'</span><b>'+val+'</b></div>').join('')+'</div>')+'</div></div>';
   }
   function summary(c){
@@ -465,21 +471,22 @@
     returnOffset=$('panel').scrollTop;
     const c=G.cards[id];
     const label=origin==='levels'?'影響力':origin==='atlas'?'圖鑑':'換牌';
-    const back='<div class="row">'+button('返回'+label,'backList',origin,false,'secondary')+'</div>';
+    const back='<div class="row">'+button('返回'+label,'backList',origin,false,'secondary')+
+      (origin==='atlas'&&c.support?button('編入 LP 區','assign',c.support):'')+'</div>';
     if(c.spell)spellInfo(id,origin,back);
     else cardInfo(id,null,origin,back);
   }
   function atlas(){
     const tabs=Object.entries(G.groups).map(([k,g])=>button(g[0],'browse',k,false,'faction '+k+(k===atlasGroup?' active':''))).join('');
     show('atlas','卡牌圖鑑','<div class="tabs">'+tabs+'</div><p class="sub">'+G.groups[atlasGroup][2]+'</p>'+
-      G.pool.filter(id=>faction(id)===atlasGroup).map(id=>{
+      G.pool.filter(id=>faction(id)===atlasGroup).sort((a,b)=>Number(!!G.cards[b].hero)-Number(!!G.cards[a].hero)).map(id=>{
         const c=G.cards[id];
-        return button(mini(id)+'<span><b>'+c.name+'</b>　Lv. '+c.cost+' ・ '+needText(c)+summary(c)+'</span>','peek','atlas,'+id,false,'item scan '+faction(id));
+        return button(mini(id)+'<span><b>'+c.name+'</b> '+(c.hero?'<em class="heroBadge">英雄</em>':'')+'<span class="sub">'+needText(c)+' ・ SP'+c.cost+'</span>'+summary(c)+'</span>','peek','atlas,'+id,false,'item scan '+faction(id));
       }).join('')+'<div class="row">'+button('返回編輯','editor','',false,'secondary')+button('支援卡圖鑑','souls','',false,'secondary')+'</div>');
   }
   function souls(){
     show('souls','支援卡圖鑑','<p class="desc">基礎 1 LP，加上 5 張支援卡各 1 LP，共 6 LP。每失去 1 LP，依序發動下一張支援。</p>'+
-      Object.values(G.supports).map(([name,text,id])=>'<div class="item">'+mini(id)+'<span><b>'+name+'　LP 1</b><span class="sub">支援技　'+text+'</span></span></div>').join('')+'<div class="row">'+button('返回圖鑑','backList','atlas',false,'secondary')+'</div>');
+      Object.values(G.supports).map(([name,text,id])=>button(mini(id)+'<span><b>'+G.cards[id].name+' ・ '+name+'</b><span class="sub">'+text+'</span></span>'+icon('plus'),'assign',G.cards[id].support,false,'item')).join('')+'<div class="row">'+button('返回圖鑑','backList','atlas',false,'secondary')+'</div>');
   }
   function influence(){
     const buttons=G.colors.map(k=>button('<b>'+G.factions[k][0]+'</b><span>'+colorName(k)+' '+state.levels[k]+'　'+(state.levels[k]===5?'已滿':'＋')+'</span>','raise',k,!canRaise(k),'level '+k)).join('');
@@ -494,28 +501,46 @@
       '<div class="row">'+button('返回棋盤','cancel')+'</div>');
   }
   function traitType(c){
-    return c.passiveRow!=null?G.rows[c.passiveRow]+'限定':c.id==='reaper'?'倒下時':'登場一次';
+    const p=c.position;
+    if(!p)return c.id==='reaper'?'離場':'登場';
+    if(p.axis==='cell')return '第 '+(p.index+1)+' 格限定';
+    if(p.axis==='column')return ['左列（1、4、7）','中列（2、5、8）','右列（3、6、9）'][p.index];
+    return G.rows[p.index]+'限定';
   }
   function skillBook(c,u){
-    const [react,reactText]=G.reactions[c.react], [name,cost,detail]=G.actions[c.active];
+    const [react,reactText]=G.reactions[c.react],[name,cost,detail]=G.actions[c.active];
+    const [support,description]=G.supports[c.support];
     const lines=[];
     if(!u?.token){
+      lines.push(['支援技能',support+' · LP 1','輪到此卡扣 LP 時，'+description]);
       if(c.open){
         const [title,text]=G.openings[c.open];
-        lines.push(['英雄開場',title,'每次換回合發動。'+text]);
+        lines.push(['開場技能',title,'回合開始時，'+text.replace(/^本回合/,'')]);
       }
+    }
+    lines.push(['主動技能',name+' · '+cost+' SP',detail]);
+    if(!u?.token){
+      const passive=[];
       if(c.entry){
         const [title,text]=G.entries[c.entry];
-        lines.push(['登場被動',title,'召喚時發動一次。'+text]);
+        passive.push('<b>'+title+'</b><strong>登場一次</strong>'+text);
       }
-      if(c.passiveRow!=null){
-        const stateText=u?(G.inPosition(u)?' ・ 站位符合':' ・ 未生效'):'';
-        lines.push(['站位被動',c.skill,'<strong class="'+(u&&!G.inPosition(u)?'inactive':'eligible')+'">'+traitType(c)+stateText+'</strong>　'+c.text]);
-      }else if(c.id==='reaper')lines.push(['死亡技',c.skill,c.text]);
-      else lines.push(['登場被動',c.skill,c.text]);
+      const stateText=u&&c.position?(G.inPosition(u)?' ・ 站位符合':' ・ 未生效'):'';
+      passive.push('<b>'+c.skill+'</b><strong class="'+(u&&c.position&&!G.inPosition(u)?'inactive':'eligible')+'">'+traitType(c)+stateText+'</strong>'+c.text);
+      lines.push(['被動技能','',passive.join('<br>')]);
     }
-    lines.push(['反應',react,'每回合首次被攻擊受傷且存活，'+reactText],['主動',name+' · '+cost+' SP',detail]);
-    return '<div class="book">'+lines.map(([kind,title,text])=>'<div><em>'+kind+'</em><span><b>'+title+'</b>　'+text+'</span></div>').join('')+'</div>';
+    const used=u?.reacted===state.round;
+    lines.push(['反應技能',react,G.conditions[c.trigger]+'，'+reactText+'每回合限一次。'+(used?'（已發動）':'')]);
+    const special=c.special;
+    if(!u?.token&&special){
+      if(special.rebirth)lines.push(['特殊技能','重生','原地復活消耗 0 SP，仍須使用一張同名主牌。']);
+      if(special.rider)lines.push(['特殊技能','騎射','手動普攻、直攻或使用攻擊型主動技後，可移動一次或留在原位。']);
+      if(special.recycle){
+        const n=special.recycle,spent=state.recycled?.[u?.side||0]?.[c.id]||0;
+        lines.push(['特殊技能','復甦 '+n,'入墓扣 LP 後，牌庫無同名牌就回收此卡。每局同名限 '+n+' 次。'+(u?'剩餘 '+(n-spent)+' 次。':'')]);
+      }
+    }
+    return '<div class="book">'+lines.map(([kind,title,text])=>'<div data-kind="'+kind+'"><em>'+kind+'</em><span>'+(title?'<b>'+title+'</b>':'')+text+'</span></div>').join('')+'</div>';
   }
   function activeButton(u,compact=false){
     const c=G.info(u), [name,cost]=G.actions[c.active];
@@ -538,18 +563,19 @@
     if(G.cards[id].spell)return spellInfo(id);
     const c=G.cards[id];
     let html=face(c,u);
+    if(id==='king')html+='<p class="bill">第五關首領。免疫天秤裁決、星晶分解、潮汐回溯與推移，零度時停只影響一回合。</p>';
     if(!c.cost)html+='<p class="desc"><b>'+c.skill+'</b>　'+c.text+'</p>';
     if(c.cost)html+=skillBook(c,u);
     if(c.colors?.includes('beast'))html+='<p class="sub">火影響力達 '+(c.cost+1)+' 時升一階。每階攻擊 +4，最多兩階。</p>';
     if(c.colors?.includes('crystal'))html+='<p class="sub">施法回合攻擊 +3，連續回合施法改為 +6。</p>';
-    if(c.faction==='free')html+='<p class="sub">無屬性英雄・同名限一，死亡不可復活。</p>';
-    if(u?.token)html+='<p class="sub">衍生物・不觸發登場被動、站位被動或死亡技，倒下不扣 LP。</p>';
+    if(c.faction==='free')html+='<p class="sub">無陣營英雄・同名限一，死亡不可復活。</p>';
+    if(u?.token)html+='<p class="sub">衍生物・不觸發被動，倒下不扣 LP。</p>';
     if(u?.stop>=state.round)html+='<p>停動至第 '+u.stop+' 回合結束</p>';
     if(u){
       const targets=G.targets(state,u);
       html+='<p class="desc">'+(u.side?'敵方':'我方')+' '+(u.cell+1)+' 格 ・ '+(targets.length?'普攻隨機選自 '+targets.map(v=>v.cell+1).join('、')+' 格':G.undefended(state,1-u.side)?'可直攻 LP ・ 無視距離 ・ 1 SP':'射程不足')+'</p>';
       if(!u.side&&!state.control&&!state.result){
-        if(state.queue?.[0]===u.uid)html+=activeButton(u);
+        if(state.queue?.[0]===u.uid&&!state.ride)html+=activeButton(u);
         else if(!state.queue)html+='<p class="sub desc">輪到此單位時，可選攻擊、主動技、休息或移動。</p>';
       }
     }else if(!state.control&&(!origin||origin==='levels'))html+=bill(id);
@@ -582,7 +608,7 @@
   function supportView(){
     show('support','支援順序',state.support.map((list,side)=>'<p><b>'+(side?'敵':'我')+'方　'+state.lp[side]+' / 6 LP</b></p>'+list.map((k,i)=>{
       const [name,text,id]=G.supports[k],used=i<6-state.lp[side];
-      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+name+'</b>　LP 1 ・ '+text+'</span>'+(used?'已用':i===6-state.lp[side]?'<strong>下一張</strong>':'')+'</div>';
+      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+G.cards[id].name+' ・ '+name+'</b><span class="sub">'+text+'</span></span>'+(used?'已用':i===6-state.lp[side]?'<strong>下一張</strong>':'')+'</div>';
     }).join('')).join(''));
   }
   function deck(){
@@ -593,7 +619,7 @@
       return button(art(id)+'<i>'+(i+1)+'</i><b>'+name+'</b>','swap',i,false,'tile holy');
     }).join('');
     show('deck','編輯牌組',button('卡牌圖鑑','atlas','',false,'secondary atlasBtn')+
-      '<div class="supportEdit"><b>支援區　5 張</b><p class="sub">每失去 1 LP 從左到右發動一張。點卡可替換或交換順序。</p><div class="grid5">'+slots+'</div></div>'+
+      '<div class="supportEdit"><b>LP 支援區　5 張</b><p class="sub">每失去 1 LP 從左到右發動一張。點卡可替換或交換順序。</p><div class="grid5">'+slots+'</div></div>'+
       (underway()&&!state.result?'<p class="bill">進行中的劇情牌組已鎖定。變更只用於新戰鬥。</p>':'')+
       '<p class="sub">主牌　點選一格換牌，同名最多 3 張</p><div class="grid5">'+draft.map((id,i)=>compact(id,i,true)).join('')+'</div>'+
       '<p class="desc"><b>'+(preset?preset.name:'自訂牌組')+'</b>　'+(preset?preset.desc:'可自由混搭單位與魔法。')+'</p>'+
@@ -602,12 +628,20 @@
   function presets(){
     show('presets','選擇預組',G.presets.map((p,i)=>button(mini(p.deck[0])+'<span><b>'+p.name+'</b><span class="sub">'+p.desc+'</span></span>'+icon('plus'),'preset',i,false,'item '+faction(p.deck[0]))).join('')+'<div class="row">'+button('返回組牌','editor')+'</div>');
   }
+  function assign(key){
+    if(!Object.hasOwn(G.supports,key))return;
+    const [name,text,id]=G.supports[key];
+    show('assign','編入 LP 區','<div class="item">'+mini(id)+'<span><b>'+G.cards[id].name+' ・ '+name+'</b><span class="sub">'+text+'</span></span></div>'+
+      '<p class="desc">選擇要替換的位置。已編入的支援會交換順序，最後按「儲存牌組」生效。</p><div class="grid5">'+
+      backup.map((k,i)=>button(art(G.supports[k][2])+'<i>'+(i+1)+'</i><b>'+G.supports[k][0]+'</b>','sub',i+','+key,false,'tile holy'+(k===key?' equipped':''))).join('')+'</div>'+
+      '<div class="row">'+button('返回圖鑑','backList','atlas',false,'secondary')+'</div>');
+  }
   function swap(i){
     const list=Object.entries(G.supports).map(([k,[name,text,id]])=>{
       const pos=backup.indexOf(k);
-      return button(mini(id)+'<span><b>'+name+'</b>　LP 1 ・ '+text+'<span class="sub">'+(pos===i?'目前選擇':pos<0?'替換為此支援':'與第 '+(pos+1)+' 張交換')+'</span></span>'+icon(pos===i?'tick':'plus'),'sub',i+','+k,false,'item'+(pos===i?' selected':''));
+      return button(mini(id)+'<span><b>'+G.cards[id].name+' ・ '+name+'</b><span class="sub">'+text+'</span><span class="sub">'+(pos===i?'目前選擇':pos<0?'替換為此支援':'與第 '+(pos+1)+' 張交換')+'</span></span>'+icon(pos===i?'tick':'plus'),'sub',i+','+k,false,'item'+(pos===i?' selected':''));
     });
-    show('support-edit','支援 '+(i+1)+' ・ '+G.supports[backup[i]][0],list.join(''));
+    show('support-edit','LP 支援 '+(i+1)+' ・ '+G.supports[backup[i]][0],list.join(''));
   }
   function catalog(){
     const tabs=Object.entries(G.groups).map(([id,f])=>button(f[0],'tab',id,false,'faction '+id+(tab===id?' active':''))).join('');
@@ -669,7 +703,7 @@
     if(u.uid) document.querySelector('.unit[data-unit="'+u.uid+'"]')?.classList.add('new');
   }
   let currentOp;
-  const editing=new Set(['apply','editor','presets','preset','swap','sub','replace','tab','pick','avatar','atlas','browse','souls','join','pair','host','answer','copy','share','accept']);
+  const editing=new Set(['assign','apply','editor','presets','preset','swap','sub','replace','tab','pick','avatar','atlas','browse','souls','join','pair','host','answer','copy','share','accept']);
   function editDeck(){if(screen!=='port'||room)return;draft=profile.deck.slice();backup=profile.support.slice(); deck();}
   $('panel').addEventListener('click',e=>{
     if(e.target===$('panel')) return hide();
@@ -714,7 +748,7 @@
       }
       case 'closed':downInfo(+v);break;
       case 'release':change(()=>G.release(state,+v),'放棄復活');break;
-      case 'revive':change(()=>G.revive(state,+v),'原地復活 ・ 消耗 1 SP 及一張同名牌');break;
+      case 'revive':change(()=>G.revive(state,+v),'原地復活 ・ 消耗 '+G.reviveCost(state.closed.find(u=>u.uid===+v))+' SP 及一張同名牌');break;
       case 'battle':proceed();break;
       case 'fund':{
         const q=G.quote(state,v);
@@ -727,6 +761,7 @@
       case 'support':supportView();break;
       case 'presets':presets();break;
       case 'preset':draft=G.presets[v].deck.slice();backup=G.presets[v].support.slice();deck();break;
+      case 'assign':assign(v);break;
       case 'swap':swap(+v);break;
       case 'sub':{
         const [i,k]=v.split(','),j=backup.indexOf(k);
@@ -775,24 +810,25 @@
   $('help').onclick=()=>show('help','戰鬥指南',[
     ['牌庫','主牌 15 張，全部可以直接選。每回合最多出 1 張，單位與魔法共用次數。滑動底部卡列或點「牌庫」。可略過出牌保留 SP。'],
     ['影響力','雙方起始 5 SP，從第二回合起每回合各 +2。每花 1 SP 可永久提升一色 1 級，本關上限 5。單色 Lv3 先要影響力 3，再付 3 SP。可在卡片上一次補足，或點四色列分配。'],
-    ['種類','混色卡同時檢查兩色並享有兩方加成。無屬性英雄只付 SP，同名限一，死亡直接入墓，不能復活。'],
-    ['魔法','設定時支付 SP，魔法放入棋盤外的 SET 區。雙方行動完畢後，換回合時一同翻開，結算後入墓。連續回合施法會加強水系傷害。靈芯重啟只能將非無屬性同伴復活至原格。'],
+    ['種類','混色卡同時檢查兩色並享有兩方加成。無陣營英雄只付 SP，同名限一，死亡直接入墓，不能復活。'],
+    ['魔法','設定時支付 SP，魔法放入棋盤外的 SET 區。雙方行動完畢後，換回合時一同翻開，結算後入墓。連續回合施法會加強水系傷害。靈芯重啟只能將非無陣營同伴復活至原格。'],
     ['生命','雙方各 6 LP。放棄復活或正式單位遭直接送墓時，該方失去 1 LP。歸零落敗。'],
     ['直攻 LP','對方沒有存活單位時，普通攻擊改為直攻。每名單位可花 1 SP 使對方失去 1 LP，無視距離與前方隊友。蓋牌不防守。對方仍有活著的單位時，射程不足也不能直攻。雙方適用相同規則。'],
     ['移動與休息','輪到單位時只能選一個指令。移動至己方任一空格或休息都不花 SP，並結束該單位本回合的行動。休息回復最大 HP 的四分之一，無條件進位，最多回到滿血。'],
-    ['復活','HP 歸零後原位蓋牌。下回合點蓋牌，付 1 SP 並消耗牌庫同名牌，原卡入墓，滿血復活。不觸發登場被動，不占出牌次數。同名 3 張含首張，最多一般復活 2 次。'],
+    ['特殊技能','重生復活免 SP，需同名牌。騎射允許手動攻擊後再移動一次。復甦在入墓扣 LP 後，牌庫無同名牌時回收自身，次數每方每卡名分開計算。'],
+    ['復活','可復活單位 HP 歸零後原位蓋牌。下回合點蓋牌，付 1 SP（重生為 0 SP）並消耗牌庫同名牌，原卡入墓，滿血復活。不觸發登場被動，不占出牌次數。同名 3 張含首張，最多一般復活 2 次。'],
     ['支援','前 5 次失去 LP，各立即發動一張支援。點我方支援列查看雙方順序。請在星港編輯牌組，開戰後鎖定。全軍效果只作用在當時在場的單位。'],
-    ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或死亡技，不進墓地，也不扣 LP。'],
+    ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或離場被動，不進墓地，也不扣 LP。'],
     ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
     ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。星月每 3 回合升起，暗系攻擊 +6、AG +1。'],
-    ['英雄開場','只有無屬性英雄擁有。每次換回合先結算 SET 魔法，再由存活的英雄依當下 AG 從高到低各發動一次，同速隨機。召喚當下不發動。'],
+    ['英雄開場','每個陣營都有英雄，只有英雄擁有開場技能。每次換回合先結算 SET 魔法，再由存活的英雄依當下 AG 從高到低各發動一次，同速隨機。召喚當下不發動。'],
     ['登場被動','從牌庫召喚時發動一次。換回合、移動與復活都不會重複發動。'],
-    ['站位被動','單位在指定排時才能發動。移出該排立即失效，移回即恢復。點卡片查看條件。'],
-    ['技能','反應在每回合首次被攻擊受傷且存活時發動。普通攻擊只操作目前這一位，主動技取代普攻。'],
+    ['站位被動','依卡面指定格、橫排或直列發動。移出立即失效，移回即恢復。點卡片查看條件。'],
+    ['技能','依卡片條件在受傷、移動、休息或 SET 開牌後發動反應，每回合最多一次。普通攻擊只操作目前這一位，主動技取代普攻。'],
     state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.5.1</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.6.0</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
@@ -817,7 +853,7 @@
     const {card,unit,slot,closed,attack}=b.dataset;
     if(closed)return downInfo(+closed);
     if(b.dataset.do==='relocate')return movePicker(+b.dataset.value);
-    if(['standby','direct'].includes(b.dataset.do))return proceed({type:b.dataset.do,uid:+b.dataset.value});
+    if(['hold','standby','direct'].includes(b.dataset.do))return proceed({type:b.dataset.do,uid:+b.dataset.value});
     if(attack)return proceed({type:'attack',uid:+attack});
     if(b.dataset.do==='aim')return aim(G.living(state,0).find(u=>u.uid===+b.dataset.value));
     if(b.dataset.do==='activate')return proceed({type:'skill',uid:+b.dataset.value});

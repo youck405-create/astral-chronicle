@@ -20,7 +20,7 @@ test('13 loadouts all have 15+5, and complete skill and portrait data',()=>{
   assert.equal(G.unitIds.length,36);assert.equal(Object.keys(G.magic).length,10);
   for(const id of G.unitIds){
     const c=G.cards[id];
-    assert.equal(!!c.open,c.faction==='free');
+    assert.equal(!!c.open,c.hero);assert.ok(G.conditions[c.trigger]);assert.equal(G.supports[c.support][2],id);
     assert.ok(c.open?G.openings[c.open]&&!c.entry:G.entries[c.entry]);
     assert.ok(G.actions[c.active]&&G.reactions[c.react]&&c.skill&&c.text);
   }
@@ -82,7 +82,7 @@ test('spell remains set until last actor, invalid target fizzles, no automatic r
   assert.equal(t.queue[0],u.uid);assert.ok(t.set[0]);
   const r=G.advance(t,{type:'attack',uid:u.uid},()=>0);
   assert.equal(enemy(r.state)[0].hp,26);
-  assert.match(r.events.at(-1).label,/無目標/);
+  assert.match(r.events.find(e=>e.shown).label,/無目標/);
   assert.equal(r.state.closed[0].uid,v.uid);
 });
 test('same AGI is randomized and the chosen order survives a save and reload',()=>{
@@ -102,7 +102,7 @@ test('manual action replaces normal attack, supports choosing a particular enemy
   const r=G.advance(t,{type:'skill',uid:u.uid,target:v.uid});
   assert.equal(r.events[0].changes[0].uid,v.uid);
   assert.equal(r.events.filter(e=>e.actor===u.uid).length,1);
-  assert.equal(r.state.sp,s.sp+2);
+  assert.equal(r.state.ride,u.uid);assert.equal(G.advance(r.state,{type:"hold",uid:u.uid}).state.sp,s.sp+2);
   assert.equal(G.resolve(s,()=>0).events[0].changes[0].uid,2);
   assert.equal(G.resolve(s,()=>.99).events[0].changes[0].uid,3);
 });
@@ -216,9 +216,9 @@ test('13 decks can complete 5 stages, no duplicate slots or negative resources',
     assert.ok(s.result,p.name+' '+i);
   }
 });
-test('only four heroes open on every transition, before the next action, with no stacking',()=>{
-  assert.deepEqual(G.heroes,['owl','mech','gun','whale']);
-  let s=battle(...G.heroes,'knight');s.sp=13;s.support[1]=G.presets[0].support.slice();
+test('four neutral heroes open on every transition, before the next action, with no stacking',()=>{
+  assert.deepEqual(G.heroes.filter(k=>G.cards[k].faction==='free'),['owl','mech','gun','whale']);
+  let s=battle(...G.heroes.filter(k=>G.cards[k].faction==='free'),'knight');s.sp=13;s.support[1]=G.presets[0].support.slice();
   const deploy=(id,cell)=>{s.played=null;return G.deploy(s,id,cell);};
   const owl=deploy('owl',6),mech=deploy('mech',0),gun=deploy('gun',7);
   mech.hp=10;

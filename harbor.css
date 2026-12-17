@@ -141,3 +141,31 @@ body:not([data-screen=battle]) .sky{background:linear-gradient(#020c1da6,#02091e
 .supportEdit .sub{clear:both}
 #unmute:not([hidden]){position:absolute;right:5%;bottom:5%;border:1px solid #f9d68e99;border-radius:25px;background:#040c23bf;color:#ffe4ad;padding:10px 16px}
 #panel .atlasBtn{width:auto;min-height:31px;padding-inline:11px;float:right;margin:4px 4px 0}
+/* Card profile and skill timing */
+.facts{min-width:0}
+.facts .costLine{display:flex;flex-wrap:wrap;gap:0 8px;color:#dceaff;font-size:clamp(11px,3.3vw,14px);white-space:nowrap}
+.costLine b{color:var(--accent,#ffe8ab)}
+.facts .kind{color:#fff2cb;font-size:13px;margin:2px 0}
+.heroBadge{display:inline-block;padding:0 4px;border:1px solid #dfc28092;border-radius:4px;color:#ffde90;font:600 11px/1.45 system-ui;background:#473526}
+.book [data-kind]{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:8px;padding:7px 0;line-height:1.6}
+.book [data-kind] b{margin-right:6px}
+.book [data-kind] strong{font-size:12px;color:#8ae4d9;margin-right:6px}
+.book [data-kind] .inactive{color:#efb4a8}
+.book [data-kind] em{background:#132f4b;border:1px solid #87cbf542;color:#a9ddff;letter-spacing:.03em;font-size:11.5px}
+.book [data-kind="支援技能"] em{color:#a0f3d1;background:#123b36}
+.book [data-kind="開場技能"] em{color:#ffdc87;background:#473223}
+.book [data-kind="主動技能"] em{color:#fff3b4;background:#513d2a}
+.book [data-kind="反應技能"] em{color:#decdff;background:#352752}
+.book [data-kind="特殊技能"] em{color:#ffc7ad;background:#4d2630}
+.commands.riding{grid-template-rows:1fr}
+.commands.riding button{height:100%;font-size:14px}
+.portraits{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portraits .tile{aspect-ratio:.78}
+.portraits .tile b{font-size:clamp(11px,3.2vw,15px)}
+@media(max-width:345px){.facts .costLine{gap:0 4px;font-size:10.5px}.book [data-kind]{gap:6px}.book [data-kind] em{font-size:11px}}
+.invocation.sunrise{--light:#ffda82}.invocation.banner{--light:#ff9b69}.invocation.lunar{--light:#d5acff}.invocation.current{--light:#6ce3ff}
+#panel[data-page=card]{width:min(95vw,440px);max-height:94dvh}
+#panel[data-page=card] .row{margin-top:9px}
+#panel[data-page=card] .identity{margin-bottom:9px}
+#panel[data-page=card] .book [data-kind]{padding-block:6px;line-height:1.5}
+#panel[data-page=card] .book{margin-bottom:7px}

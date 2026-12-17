@@ -20,7 +20,7 @@
       if(a in s||b in s)[s[a],s[b]]=[s[b],s[a]];
     }
     for(const k of ['control','first','windSide'])if(k in s)s[k]=1-s[k];
-    for(const k of ['lp','lpHit','support','grave','set'])s[k].reverse();
+    for(const k of ['lp','lpHit','recycled','support','grave','set'])s[k].reverse();
     for(const u of [...s.units,...s.closed])u.side=1-u.side;
     if(s.result)s.result=s.result==='win'?'loss':'win';
     return s;
@@ -51,7 +51,7 @@
     for(const op of msg.ops)check(prepare(s,op));
     s.notes=[];
     const c=msg.choice;
-    check(s.queue?c&&Number.isInteger(c.uid)&&['move','standby','direct','skill','attack'].includes(c.type)
+    check(s.queue?c&&Number.isInteger(c.uid)&&['move','hold','standby','direct','skill','attack'].includes(c.type)
       &&(c.target==null||Number.isInteger(c.target))&&(!('cell' in c)||Number.isInteger(c.cell)):c===null);
     let seed=msg.seed>>>0;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);

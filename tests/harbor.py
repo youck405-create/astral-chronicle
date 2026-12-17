@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     do('browse','holy');do('peek','atlas,oracle')
     assert a.locator('.numbers b').count()==6 and '後排限定' in a.locator('.book').inner_text()
     do('backList');do('peek','atlas,dawn');assert 'SET' in a.locator('#content').inner_text()
-    do('backList');do('souls');assert a.locator('#content .item').count()==8
+    do('backList');do('souls');assert a.locator('#content .item').count()==36
     close()
     tap('#private');do('join');close()
     tap('#depart');assert a.locator('[data-do=stage]').count()==5;do('stage',0)

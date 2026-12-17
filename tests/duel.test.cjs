@@ -19,6 +19,7 @@ function match(i=0,j=12){
       assert.deepEqual(h.queue,g.queue);
       assert.deepEqual(h.lp,g.lp.slice().reverse());
       assert.deepEqual(h.support,g.support.slice().reverse());
+      assert.deepEqual(h.recycled,g.recycled.slice().reverse());assert.equal(h.ride,g.ride);
       assert.deepEqual(h.grave,g.grave.slice().reverse());
       assert.deepEqual(h.deck,g.pending);assert.deepEqual(g.deck,h.pending);
       assert.deepEqual(h.fallen,g.enemyFallen);assert.deepEqual(g.fallen,h.enemyFallen);
@@ -69,7 +70,7 @@ test('private games stay mirrored through spells, damage, reactions, supports an
     for(let n=0;n<240&&!m.host.result;n++){
       const s=m.current;
       if(s.queue){
-        const uid=s.queue[0],type=G.undefended(s,1)?s.sp?'direct':'standby':'attack';
+        const uid=s.queue[0],type=s.ride?'hold':G.undefended(s,1)?s.sp?'direct':'standby':'attack';
         m.step([],{uid,type});continue;
       }
       const v=s.closed.find(v=>!v.side&&!G.revival(s,v));
@@ -83,4 +84,17 @@ test('private games stay mirrored through spells, damage, reactions, supports an
     }
     assert.ok(m.host.result||m.host.round>20);
   }
+});
+test('a rider on the guest device retains control until moving and resolves its reaction on both boards',()=>{
+  const m=match(0,2);
+  m.step();
+  m.step([['fund','archer'],['summon','archer,8']]);
+  assert.equal(m.current,m.guest);
+  m.step([],{uid:1,type:'direct'});
+  assert.equal(m.current,m.guest);assert.equal(m.guest.ride,1);
+  assert.throws(()=>m.step([],{uid:1,type:'attack'}));
+  m.step([],{uid:1,type:'move',cell:6});
+  assert.equal(m.host.units[0].cell,6);
+  assert.equal(m.guest.units[0].charged,2);
+  assert.equal(m.host.lp[0],5);
 });

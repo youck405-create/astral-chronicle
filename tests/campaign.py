@@ -66,7 +66,7 @@ with sync_playwright() as p:
     assert state()['levels']['holy']==2 and state()['sp']==1
     a.reload();enter();assert state()['played']=='oracle'
     tap('#ally .unit')
-    assert '登場被動' in a.locator('.book').inner_text() and '英雄開場' not in a.locator('.book').inner_text()
+    assert '登場一次' in a.locator('.book').inner_text() and '開場技能' not in a.locator('.book').inner_text()
     assert '後排限定 ・ 未生效' in a.locator('.book').inner_text()
     assert not a.locator('[data-do=move]').count()
     tap('#close');step();snap('commands')
@@ -96,7 +96,7 @@ with sync_playwright() as p:
     tap('#close')
     sample(12)
     tap('[data-card=mech]')
-    assert '英雄開場' in a.locator('.book').inner_text() and '登場被動' not in a.locator('.book').inner_text()
+    assert '開場技能' in a.locator('.book').inner_text() and '登場一次' not in a.locator('.book').inner_text()
     snap('hero');do('summon','mech,1')
     step()
     if state()['queue']: tap('[data-attack]');wait()
@@ -159,10 +159,11 @@ with sync_playwright() as p:
     revived=False
     while not state()['result'] and state()['round']<=30:
         for v in state()['closed']:
-            if v['side'] or not state()['sp'] or v['id'] not in state()['deck']: continue
+            cost=a.evaluate('v=>Astral.reviveCost(v)',v)
+            if v['side'] or state()['sp']<cost or v['id'] not in state()['deck']: continue
             before=state()
             tap(f'[data-closed="{v["uid"]}"]');snap('reviving');do('revive')
-            assert state()['sp']==before['sp']-1 and len(state()['deck'])==len(before['deck'])-1
+            assert state()['sp']==before['sp']-cost and len(state()['deck'])==len(before['deck'])-1
             revived=True
         move=a.evaluate("""()=>{
           const G=window.Astral,s=JSON.parse(localStorage.getItem('astral.campaign.v4')).state;
