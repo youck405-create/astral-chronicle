@@ -314,7 +314,7 @@
     s.deck.splice(s.deck.indexOf(id),1);
     s.played=id;
   }
-  const gain=(s,n)=>{s.sp=Math.min(10,s.sp+n);};
+  const gain=(s,n)=>{s.sp+=n;};
   const has=(s,id)=>living(s,0).some(u=>u.id===id);
   function escort(s,id,n){
     for(let i=0;i<n;i++){
@@ -348,13 +348,24 @@
     return changes;
   }
   // SET damage and defeats resolve first. Rendering or restoring a save never retriggers this.
-  function openRound(s,emit){
-    for(const u of living(s,0)){
+  // Shuffle ties, then sort a snapshot of AG. An opening cannot reorder its own phase.
+  function speedOrder(s,units,random){
+    const line=units.map(u=>({u,ag:speed(s,u)}));
+    for(let i=line.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));
+      [line[i],line[j]]=[line[j],line[i]];
+    }
+    return line.sort((a,b)=>b.ag-a.ag);
+  }
+  function openRound(s,emit,random){
+    const list=s.units.filter(u=>u.hp>0&&info(u).open&&!u.token&&u.opened!==s.round);
+    const line=speedOrder(s,list,random);
+    for(const [index,{u,ag}] of line.entries()){
       const c=info(u);
-      if(!c.open||u.token||u.opened===s.round)continue;
       u.opened=s.round;
       const changes=c.open==='repair'?repair(s,u):[];
-      emit({trigger:u.uid,opening:true,label:c.name+'・開場 '+openings[c.open][0],changes});
+      emit({trigger:u.uid,opening:true,ag,index:index+1,total:line.length,
+        label:c.name+'・開場 '+openings[c.open][0]+' ・ AG '+ag,changes});
     }
   }
   const deploy=summon;
@@ -430,12 +441,46 @@
     if(belongs(u,'beast')&&aura(s,'raider'))ag++;
     return Math.max(1,ag+(timed(s,u,'rush')?2:0)-(u.frozen===s.round?3:0));
   }
-  function move(s,uid,cell){
-    const u=living(s,0).find(x=>x.uid===uid);
-    if(s.queue||s.result||!u||!vacant(s,0,cell))return false;
-    if(u.plan)return false;
-    u.cell=cell;
-    return u;
+  const undefended=(s,side)=>!living(s,side).length;
+  const restHP=u=>Math.min(info(u).hp-u.hp,Math.ceil(info(u).hp/4));
+  function standby(u){
+    const delta=restHP(u);
+    u.hp+=delta;
+    return {actor:u.uid,rest:true,label:info(u).name+'・休息 '+(delta?'HP +'+delta:'生命已滿'),
+      changes:delta?[{uid:u.uid,delta}]:[]};
+  }
+  function direct(s,u){
+    const key=u.side?'enemySP':'sp';
+    if(!undefended(s,1-u.side)||s[key]<1)return null;
+    s[key]--;
+    return {actor:u.uid,direct:true,defender:1-u.side,changes:[],
+      label:info(u).name+'・直攻 '+(u.side?'我':'敵')+'方 LP ・ −1 SP'};
+  }
+  function movePreview(s,u,cell){
+    if(s.result||s.queue?.[0]!==u.uid||!canChoose(s,u)||!vacant(s,u.side,cell))return null;
+    return {...u,cell};
+  }
+  function command(s,u,choice,random){
+    if(u.stun===s.round||u.stop>=s.round)return act(s,u,random);
+    if(!choice){
+      // Computer and full-round simulations. The UI's free auto-attack pauses before any paid action.
+      if(undefended(s,1-u.side))return direct(s,u)||standby(u);
+      return act(s,u,random);
+    }
+    switch(choice.type){
+      case 'move':{
+        if(!movePreview(s,u,choice.cell))return null;
+        const from=u.cell;
+        u.cell=choice.cell;
+        const hint=info(u).passiveRow==null||u.token?'':inPosition(u)?' ・ 站位符合':' ・ 被動未生效';
+        return {actor:u.uid,from,changes:[],label:info(u).name+'・移動至第 '+(u.cell+1)+' 格'+hint};
+      }
+      case 'standby':return standby(u);
+      case 'direct':return direct(s,u);
+      case 'attack':return undefended(s,1-u.side)?null:act(s,u,random);
+      case 'skill':return planSkill(s,u.uid,choice.target)?activate(s,u,random):null;
+      default:return null;
+    }
   }
   function attack(s,u){
     const c=info(u);
@@ -667,33 +712,24 @@
     }
     function record(event){
       emit(event);
-      settle(s,emit,event.sacrifice?[[0,'夜宴獻祭']]:[]);
+      const losses=event.direct?[[event.defender,'直攻']]:event.sacrifice?[[0,'夜宴獻祭']]:[];
+      settle(s,emit,losses);
     }
     if(s.queue===null){
       if(choice)return null;
       for(const u of s.closed.slice())if(!u.side&&!s.result)release(s,u.uid,emit);
       computer(s,emit);
-      // Fisher-Yates shuffle before stable speed sort gives uniform random ties.
-      const line=s.units.slice();
-      for(let i=line.length-1;i>0;i--){
-        const j=Math.floor(random()*(i+1));
-        [line[i],line[j]]=[line[j],line[i]];
-      }
-      s.queue=line.sort((a,b)=>speed(s,b)-speed(s,a)).map(u=>u.uid);
+      s.queue=speedOrder(s,s.units,random).map(({u})=>u.uid);
     }
+    if(choice&&(s.queue[0]!==choice.uid||!living(s,0).some(u=>u.uid===choice.uid&&canChoose(s,u))))return null;
     while(s.queue.length&&!s.result){
       const u=s.units.find(v=>v.uid===s.queue[0]);
-      if(!u||!living(s,1-u.side).length){s.queue.shift();continue;}
-      if(canChoose(s,u)){
-        if(!choice&&!auto)return {state:s,events};
-        if(choice){
-          if(choice.uid!==u.uid||!['skill','attack'].includes(choice.type))return null;
-          if(choice.type==='skill'&&!planSkill(s,u.uid,choice.target))return null;
-          choice=null;
-        }
-      }
+      if(!u){s.queue.shift();continue;}
+      if(canChoose(s,u)&&!choice&&(!auto||(auto==='normal'&&undefended(s,1))))return {state:s,events};
+      const event=command(s,u,choice,random);
+      if(!event)return null;
+      choice=null;
       s.queue.shift();
-      const event=u.plan?activate(s,u,random):act(s,u,random);
       record(event);
       if(u.side)for(const hit of event.changes){
         const v=s.units.find(x=>x.uid===hit.uid);
@@ -701,23 +737,18 @@
       }
     }
     s.queue=null;
-    for(const side of [0,1]){
-      if(!s.result&&!occupied(s,side)&&s.lpHit[side]!==s.round&&
-        living(s,1-side).some(u=>!(u.stop>=s.round)&&u.stun!==s.round)){
-        settle(s,emit,[[side,'無人防守']]);
-      }
-    }
     if(!s.result){
       s.round++;s.played=null;s.sp+=2;s.enemySP+=2;
       reveal(s,emit);
-      if(!s.result)openRound(s,emit);
+      if(!s.result)openRound(s,emit,random);
     }
     return {state:s,events};
   }
   const resolve=(s,random=Math.random)=>advance(s,null,random,true);
-  const api={cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
+  const autoAttack=(s,random=Math.random)=>advance(s,null,random,'normal');
+  const api={autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
     factions,groups,colors,openings,reactions,actions,quote,total,invest,deploy,advance,revive,release,revival,down,occupied,
-    activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,move,
+    activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,movePreview,undefended,restHP,
     setSpell,spellTargets,speed,attack,defense,order,moon,eclipse,targets,resolve};
   if(typeof module!=='undefined')module.exports=api;
   else root.Astral=api;

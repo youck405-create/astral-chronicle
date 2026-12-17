@@ -401,3 +401,49 @@ header,.title,.line{height:auto;min-height:0}
  #go{letter-spacing:.02em;gap:4px}
  .commands .primary{font-size:13px;letter-spacing:.02em}
 }
+/* Unit commands occupy the whole tray during the action phase. */
+#setZone[hidden]{display:none}
+#hand .turnFace{flex-basis:23%;max-width:132px}
+.commands{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
+.commands .primary{min-width:0;letter-spacing:0;white-space:nowrap;gap:5px;font-size:clamp(13px,3.7vw,17px)}
+.commands .primary small{font:600 .8em/1.25 system-ui;letter-spacing:0;color:inherit}
+.commands .primary.skillAction{background:linear-gradient(165deg,#ffeec2,#e4a852);color:#392006;border-color:#ffe6af}
+.commands .primary.standby{background:linear-gradient(160deg,#185658,#0c303c);border-color:#5ebcb6;color:#acffdc}
+.commands .primary.relocate{background:linear-gradient(#2d3660,#14203d);border-color:#8e9dcc;color:#e0e5ff}
+.commands .primary.direct{background:linear-gradient(155deg,#8d3836,#4c2036);border-color:#ffb897;color:#ffe6c5}
+.commands .primary:disabled{opacity:.56}
+@media(max-width:380px){
+ .commands .primary{gap:3px}
+ .commands .primary svg{width:1em;height:1em}
+ .commands .primary.skillAction svg{display:none}
+ #hand .turnFace b{font-size:11px}
+}
+.field .unit.recover{box-shadow:0 0 16px #59ffb7;border-color:#94ffd4}
+.field .unit.channeling{outline:2px solid #fff3b8;box-shadow:0 0 18px #5ad8ff,0 0 6px 3px #d7faff;z-index:4}
+#opening{position:fixed;left:50%;width:min(94vw,495px);transform:translate(-50%,-50%);z-index:10;pointer-events:none}
+.invocation{--light:#8ce4ff;position:relative;display:flex;gap:clamp(16px,5vw,32px);padding:14px 5%;align-items:center;justify-content:center;isolation:isolate;background:linear-gradient(108deg,#0b213afc,#07112efa 74%,#1c2c4dfa);border-block:2px solid var(--light);border-radius:8px;box-shadow:0 0 0 3px #111624db,0 0 30px #020610,inset 0 0 30px #537fba44}
+.invocation.guard{--light:#ffe3a2}.invocation.repair{--light:#94ffd5}.invocation.rally{--light:#ffad86}
+.invocation:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 18% 50%,var(--light),transparent 55%),url(sigil.svg) no-repeat 112% center/40% auto;opacity:.17}
+.halo{position:relative;flex:none;width:min(22vw,12svh,106px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 20px var(--light);border:2px solid var(--light)}
+.halo>div{position:absolute;inset:2px;isolation:isolate;border-radius:inherit;overflow:hidden}
+.halo:before,.halo:after{content:'';position:absolute;inset:-9%;border:1px solid var(--light);border-radius:50%}
+.halo:after{inset:-14%;background:repeating-conic-gradient(var(--light) 0deg 3deg,transparent 3deg 15deg);mask:radial-gradient(closest-side,transparent 88%,black 89%);border:none}
+.incantation{display:grid;gap:4px;color:var(--light);font-size:clamp(12px,3.4vw,16px);text-shadow:0 2px 4px black}
+.incantation small{letter-spacing:.06em;font:600 .94em system-ui;color:var(--light)}
+.incantation strong{font:bold clamp(17px,5vw,26px)/1.4 var(--serif);color:#fff8e6}
+.incantation i{font-style:normal;font-size:.75em;margin:0 .45em;color:var(--light)}
+.incantation span{color:#e9f4ff}
+@media(prefers-reduced-motion:no-preference){
+ .invocation{animation:invoke var(--time) ease-out both}
+ .halo:after{animation:orbit var(--time) linear both}
+ .field .unit.channeling{animation:shine .65s ease-in-out infinite alternate}
+}
+@keyframes invoke{0%{opacity:0;transform:translateX(-12%) scale(.94)}16%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateX(6%)}}
+@keyframes orbit{to{transform:rotate(105deg)}}
+@keyframes shine{to{filter:brightness(1.3);transform:scale(1.07)}}
+
+.token.casting{border-color:#ffe7a3;box-shadow:0 0 9px #efbd53}
+.commands .primary small{border-radius:4px;padding:2px 4px;background:#0003}
+.commands .skillAction small{background:#fff4}
+#hand[inert] .commands{opacity:.52}
+@media(max-width:345px){.commands .primary:has(small) svg{display:none}}

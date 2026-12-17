@@ -21,7 +21,10 @@ with sync_playwright() as p:
         a.wait_for_function("!document.querySelector('#go').disabled",timeout=18000)
         assert not errors,errors
     def step():
-        tap('#go' if a.locator('#go').is_visible() else '[data-attack]')
+        if a.locator('#go').is_visible(): tap('#go')
+        elif a.locator('[data-attack]').is_visible(): tap('[data-attack]')
+        elif a.locator('[data-do=direct]').is_enabled(): do('direct')
+        else: do('standby')
         if a.locator('[data-do=battle]').is_visible(): do('battle')
         wait()
     def sample(n):
@@ -54,17 +57,20 @@ with sync_playwright() as p:
     tap('#ally .unit')
     assert '登場被動' in a.locator('.book').inner_text() and '英雄開場' not in a.locator('.book').inner_text()
     assert '後排限定 ・ 未生效' in a.locator('.book').inner_text()
-    assert a.locator('.position.matched').count()==3
-    do('move','1,8')
-    step();snap('commands')
+    assert not a.locator('[data-do=move]').count()
+    tap('#close');step();snap('commands')
+    assert a.locator('.commands button').count()==4
+    do('relocate');assert a.locator('.position.matched').count()==3
+    snap('relocate');do('move','1,8');wait()
+    assert state()['round']==2 and state()['sp']==3
+    assert state()['units'][0]['cell']==8 and state()['units'][1]['hp']==30
+    step()
     assert a.locator('#go').is_hidden() and a.locator('[data-attack]').is_visible()
     tap('#inspect')
     assert '後排限定 ・ 站位符合' in a.locator('.book').inner_text()
     snap('oracle');tap('#close')
     assert state()['queue'][0]==1
-    tap('[data-attack]');wait()
-    assert state()['round']==2 and state()['sp']==3
-    step();do('activate');wait()
+    do('activate');wait()
     assert state()['round']==3 and state()['sp']==7
     tap('#setZone');do('play','dawn');do('cast','dawn');snap('prepared')
     assert state()['sp']==6
@@ -89,13 +95,36 @@ with sync_playwright() as p:
     assert '剩餘 2 人自動普攻' in a.locator('#go').inner_text()
     a.set_viewport_size({'width':320,'height':640})
     snap('auto');check()
-    step()
+    tap('#go')
+    a.locator('#opening:not([hidden]) .rush').wait_for()
+    assert a.locator('#order .casting b').inner_text()=='8'
+    a.wait_for_timeout(180)
+    snap('opening')
+    assert '時輪機鴞' in a.locator('#opening').inner_text()
+    a.locator('#opening:not([hidden]) .guard').wait_for()
+    wait()
     assert state()['round']==3 and not state()['queue']
     tap('#log')
     assert a.locator('.record',has_text='鋼鐵衛兵・開場').count()==2
     assert a.locator('.record',has_text='時輪機鴞・開場').count()==1
     tap('#close')
     a.set_viewport_size({'width':360,'height':780})
+    # A range-one rear unit behind allies can spend 1 SP to attack LP across an empty field.
+    a.evaluate('''()=>{
+      const key='astral.campaign.v4',data=JSON.parse(localStorage.getItem(key)),G=Astral;
+      const s=G.start();s.pending=[];s.deck=['mech','owl'];s.sp=4;
+      const rear=G.deploy(s,'mech',8);s.played=null;
+      const front=G.deploy(s,'owl',1);front.hp=5;
+      s.queue=[rear.uid,front.uid];data.state=s;data.history=[];localStorage.setItem(key,JSON.stringify(data));
+    }''')
+    a.reload()
+    assert a.locator('#go').is_hidden() and a.locator('[data-do=direct]').is_enabled()
+    snap('direct');do('direct');wait()
+    assert state()['lp'][1]==5 and state()['sp']==0
+    assert a.locator('[data-do=direct]').is_disabled()
+    assert '+4 HP' in a.locator('[data-do=standby]').inner_text()
+    do('standby');wait()
+    assert state()['units'][1]['hp']==9 and state()['round']==2 and state()['sp']==2
     sample(7)
     tap('[data-card=sprite]');do('fund');do('summon','sprite,1')
     assert state()['sp']==1 and state()['levels']['beast']==2
@@ -137,7 +166,7 @@ with sync_playwright() as p:
             if spell: do('cast')
             else: do('summon',f'{id},{cell}')
         if not state()['result']: step()
-        if state()['queue']:step()
+        while state()['queue']:step()
     assert state()['result']=='win' and read()['profile']['best']['0']>0,state()
     do('start',1);assert state()['stage']==1 and len(state()['deck'])==15
     check()

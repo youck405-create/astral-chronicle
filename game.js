@@ -13,6 +13,9 @@
     spell:'M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2zM4 3v4m-2-2h4M20 17v4m-2-2h4',
     go:'M4 20 18 6m-5 1 7-4-3 7M4 4l7 7m3 3 6 6M3 3l7 3-4 4zM3 14l7 7m4 0 7-7',
     plus:'M12 4v16M4 12h16', speed:'M14 2 4 14h7l-1 8 10-13h-7z',
+    move:'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+    rest:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11ZM17 3v6m-3-3h6',
+    direct:'M12 21S2 15 2 8a5 5 0 0 1 9-3M15 12l7-9m-6 1 6-1-1 6M21 13l-9 8',
     heart:'M12 21C-8 9 5-2 12 7c7-9 20 2 0 14Z',close:'M6 6l12 12M6 18 18 6',
     tick:'M4 12l5 5L20 6', lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3'
   };
@@ -167,9 +170,18 @@
     show('closed','蓋牌 ・ '+G.info(v).name,html);
   }
   function commands(u){
-    const c=G.info(u);
+    const c=G.info(u),direct=G.undefended(state,1),heal=G.restHP(u);
+    const hit=direct?button(icon('direct')+'直攻 LP<small>'+(state.sp?'1 SP':'需 1 SP')+'</small>','direct',u.uid,!state.sp,'primary direct')
+      :'<button data-attack="'+u.uid+'" class="primary">'+icon('go')+'普通攻擊</button>';
     return '<button class="turnFace '+faction(u.id)+'" data-unit="'+u.uid+'">'+art(u.id)+'<b>'+c.name+'</b></button>'+
-      '<div class="commands"><button data-attack="'+u.uid+'" class="primary">'+icon('go')+'普通攻擊</button>'+activeButton(u)+'</div>';
+      '<div class="commands">'+hit+activeButton(u,true)+
+      button(icon('rest')+'休息<small>'+(heal?'+'+heal+' HP':'滿血')+'</small>','standby',u.uid,false,'primary standby')+
+      button(icon('move')+'移動','relocate',u.uid,G.occupied(state,0)>=9,'primary relocate')+'</div>';
+  }
+  function movePicker(uid){
+    const u=G.living(state,0).find(v=>v.uid===uid);
+    if(!u||state.queue?.[0]!==uid)return;
+    show('relocate',G.info(u).name+' ・ 移動','<p>選擇一個空格。移動後，這個單位的本回合行動就結束。</p>'+positions(u.id,u));
   }
   function confirmBattle(){
     const closed=state.closed.filter(v=>!v.side&&v.round<state.round);
@@ -188,6 +200,7 @@
     field(s,1);field(s,0);timeline(s);status(s);
     $('meter').innerHTML=G.colors.map(k=>'<span class="'+k+'">'+colorName(k)+s.levels[k]+'</span>').join('')+'<b>＋</b>';
     $('meter').disabled=busy||!!s.result||!!s.queue;
+    $('setZone').hidden=!!turn;
     $('hand').innerHTML=turn?commands(turn):s.deck.map(id=>{
       const c=G.cards[id],q=G.quote(s,id);
       return '<button class="summon '+faction(id)+' '+(s.sp<q.cost||G.blocked(s,id)?'dim':'')+'" data-card="'+id+'" aria-label="'+c.name+'，'+needText(c)+'，合計 '+q.cost+' SP">'+art(id)+crest(id)+
@@ -195,7 +208,8 @@
     }).join('')||'<p>主牌已用完，仍可使用主動技。</p>';
     $('spell').innerHTML=icon('deck')+'牌庫 '+s.deck.length;
     $('spell').disabled=busy||!!s.result||!!s.queue;
-    const count=G.remaining(s).length;
+    const direct=turn&&G.undefended(s,1);
+    const count=direct?1:G.remaining(s).length;
     $('spell').hidden=$('undo').hidden=!!turn;
     $('inspect').hidden=!turn;
     $('inspect').disabled=busy;
@@ -209,7 +223,7 @@
     $('undo').disabled=busy||!history.length||!!s.result||!!s.queue;
     for(const id of ['map','reset','deck','help','log','note'])$(id).disabled=busy;
     for(const id of ['enemy','ally','hand','order'])$(id).inert=busy;
-    cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+' ・ 選擇行動':s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 可調整陣型'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
+    cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+(direct?' ・ 直攻無視距離':' ・ 選擇行動'):s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 等待行動'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
   }
   function show(kind,title,html) {
     modal=kind;
@@ -227,9 +241,10 @@
     return '<div class="positions">'+G.cells.map(k=>{
       const other=G.at(state,0,k);
       const temp=structuredClone(state);
-      const probe=u?G.move(temp,u.uid,k):G.deploy(temp,id,k);
+      const probe=u?G.movePreview(temp,u,k):G.deploy(temp,id,k);
+      if(u&&probe)temp.units[temp.units.findIndex(x=>x.uid===u.uid)]=probe;
       const reachable=probe&&(!G.living(temp,1).length||G.targets(temp,probe).length);
-      const text=other?(other===u?'所在位置':G.info(other).name):G.rows[G.row(k)]+' '+(k+1);
+      const text=other?(other===u?'所在位置':G.info(other).name):G.down(state,0,k)?'蓋牌':G.rows[G.row(k)]+' '+(k+1);
       const match=probe&&G.inPosition(probe);
       const hints=[match?'站位符合':'',probe&&!reachable?'射程不足':''].filter(Boolean);
       return button(text+(hints.length?'<small>'+hints.join('・')+'</small>':''),mode,(u?u.uid:id)+','+k,!probe,
@@ -278,11 +293,15 @@
     lines.push(['反應',react,'每回合首次被攻擊受傷且存活，'+reactText],['主動',name+' · '+cost+' SP',detail]);
     return '<div class="book">'+lines.map(([kind,title,text])=>'<div><em>'+kind+'</em><span><b>'+title+'</b>　'+text+'</span></div>').join('')+'</div>';
   }
-  function activeButton(u){
+  function activeButton(u,compact=false){
     const c=G.info(u), [name,cost]=G.actions[c.active];
     const targeted=G.targeted(c.active);
     const none=(targeted||c.active==='volley')&&!G.activeTargets(state,u).length;
     const reason=c.active==='feast'&&(state.lp[0]<=1||G.occupied(state,0)===9)?'需要 2 LP 及空格':state.sp<cost?'SP 不足':none?'射程不足':'';
+    if(compact){
+      const costText=reason?(reason==='SP 不足'?'需 '+cost+' SP':reason==='需要 2 LP 及空格'?'條件不足':reason):cost+' SP';
+      return button(icon('spell')+name+'<small>'+costText+'</small>',targeted?'aim':'activate',u.uid,!!reason,'primary skillAction');
+    }
     return '<div class="row">'+button(reason?name+' ・ '+reason:'主動・'+name+'　'+cost+' SP',targeted?'aim':'activate',u.uid,!!reason)+'</div>';
   }
   function aim(u){
@@ -307,10 +326,10 @@
     if(u?.stop>=state.round)html+='<p>停動至第 '+u.stop+' 回合結束</p>';
     if(u){
       const targets=G.targets(state,u);
-      html+='<p class="desc">'+(u.side?'敵方':'我方')+' '+(u.cell+1)+' 格 ・ '+(targets.length?'普攻隨機選自 '+targets.map(v=>v.cell+1).join('、')+' 格':'目前無目標')+'</p>';
+      html+='<p class="desc">'+(u.side?'敵方':'我方')+' '+(u.cell+1)+' 格 ・ '+(targets.length?'普攻隨機選自 '+targets.map(v=>v.cell+1).join('、')+' 格':G.undefended(state,1-u.side)?'可直攻 LP ・ 無視距離 ・ 1 SP':'射程不足')+'</p>';
       if(!u.side&&!state.result){
         if(state.queue?.[0]===u.uid)html+=activeButton(u);
-        else if(!state.queue)html+='<p class="sub desc">點空格移動。輪到此單位時可選擇主動技。</p>'+positions(id,u);
+        else if(!state.queue)html+='<p class="sub desc">輪到此單位時，可選攻擊、主動技、休息或移動。</p>';
       }
     }else html+=bill(id);
     show('card',c.name,html);
@@ -484,10 +503,8 @@
       case 'deck':editDeck();break;
       case 'map':openMap();break;
       case 'move':{
-        const [uid,cell]=v.split(',').map(Number),u=G.living(state,0).find(x=>x.uid===uid);
-        if(!u)return;
-        const c=G.info(u),hint=c.passiveRow==null||u.token?'':' ・ '+c.skill+(G.row(cell)===c.passiveRow?' 站位符合':' 未生效');
-        change(()=>G.move(state,uid,cell),'已移至第 '+(cell+1)+' 格'+hint);break;
+        const [uid,cell]=v.split(',').map(Number);
+        proceed({uid,type:'move',cell});break;
       }
       case 'summon':{
         const [id,cell]=v.split(',');
@@ -507,20 +524,22 @@
     ['影響力','雙方起始 5 SP，從第二回合起每回合各 +2。每花 1 SP 可永久提升一色 1 級，本關上限 5。單色 Lv3 先要影響力 3，再付 3 SP。可在卡片上一次補足，或點四色列分配。'],
     ['種類','混色卡同時檢查兩色並享有兩方加成。無屬性英雄只付 SP，同名限一，死亡直接入墓，不能復活。'],
     ['魔法','設定時支付 SP，魔法放入棋盤外的 SET 區。雙方行動完畢後，換回合時一同翻開，結算後入墓。連續回合施法會加強水系傷害。靈芯重啟只能將非無屬性同伴復活至原格。'],
-    ['生命','雙方各 6 LP。放棄復活或正式單位遭直接送墓時，該方失去 1 LP。無人防守時，若對面有可行動單位且本回合尚未失去 LP，額外失去 1 LP。歸零落敗。'],
+    ['生命','雙方各 6 LP。放棄復活或正式單位遭直接送墓時，該方失去 1 LP。歸零落敗。'],
+    ['直攻 LP','對方沒有存活單位時，普通攻擊改為直攻。每名單位可花 1 SP 使對方失去 1 LP，無視距離與前方隊友。蓋牌不防守。對方仍有活著的單位時，射程不足也不能直攻。雙方適用相同規則。'],
+    ['移動與休息','輪到單位時只能選一個指令。移動至己方任一空格或休息都不花 SP，並結束該單位本回合的行動。休息回復最大 HP 的四分之一，無條件進位，最多回到滿血。'],
     ['復活','HP 歸零後原位蓋牌。下回合點蓋牌，付 1 SP 並消耗牌庫同名牌，原卡入墓，滿血復活。不觸發登場被動，不占出牌次數。同名 3 張含首張，最多一般復活 2 次。'],
     ['支援','前 5 次失去 LP，各立即發動一張支援。點我方支援列查看雙方順序。組牌畫面最上排可調整順序或換牌。全軍效果只作用在當時在場的單位。'],
     ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或死亡技，不進墓地，也不扣 LP。'],
-    ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。點同伴可移動。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
+    ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
     ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。星月每 3 回合升起，暗系攻擊 +6、AG +1。'],
-    ['英雄開場','只有無屬性英雄擁有。每次換回合先結算 SET 魔法，再由存活的英雄各發動一次。召喚當下不發動。'],
+    ['英雄開場','只有無屬性英雄擁有。每次換回合先結算 SET 魔法，再由存活的英雄依當下 AG 從高到低各發動一次，同速隨機。召喚當下不發動。'],
     ['登場被動','從牌庫召喚時發動一次。換回合、移動與復活都不會重複發動。'],
     ['站位被動','單位在指定排時才能發動。移出該排立即失效，移回即恢復。點卡片查看條件。'],
     ['技能','反應在每回合首次被攻擊受傷且存活時發動。普通攻擊只操作目前這一位，主動技取代普攻。'],
-    ['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。下回合恢復手動。'],
+    ['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     ['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.4.1</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.4.2</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
@@ -544,6 +563,8 @@
     if(!b||busy)return;
     const {card,unit,slot,closed,attack}=b.dataset;
     if(closed)return downInfo(+closed);
+    if(b.dataset.do==='relocate')return movePicker(+b.dataset.value);
+    if(['standby','direct'].includes(b.dataset.do))return proceed({type:b.dataset.do,uid:+b.dataset.value});
     if(attack)return proceed({type:'attack',uid:+attack});
     if(b.dataset.do==='aim')return aim(G.living(state,0).find(u=>u.uid===+b.dataset.value));
     if(b.dataset.do==='activate')return proceed({type:'skill',uid:+b.dataset.value});
@@ -571,7 +592,35 @@
       fx.onfinish=()=>line.remove();
     }
   }
-  async function animate(event) {
+  const openingDuration=()=>Math.max(900,1520/profile.rate);
+  function showOpening(event,openings){
+    const s=event.snapshot,u=s.units.find(x=>x.uid===event.trigger),c=G.info(u);
+    const [name,detail]=G.openings[c.open],box=$('opening');
+    $('round').textContent='第 '+s.round+' 回合';
+    $('order').innerHTML=openings.map(e=>{
+      const hero=s.units.find(x=>x.uid===e.trigger);
+      return '<span class="token ally '+(e.index===event.index?'casting':e.index<event.index?'spent':'')+'">'+art(hero.id)+'<b>'+e.ag+'</b></span>';
+    }).join('');
+    const rect=$('enemy').getBoundingClientRect();
+    box.style.top=(rect.top+rect.height/2)+'px';
+    box.style.setProperty('--time',openingDuration()+'ms');
+    box.innerHTML='<div class="invocation '+c.open+'"><div class="halo"><div>'+art(c.id)+'</div></div>'+
+      '<div class="incantation"><small>英雄開場　'+event.index+' / '+event.total+'　·　AG '+event.ag+'</small>'+
+      '<strong>'+c.name+'<i>✦</i>'+name+'</strong><span>'+detail+'</span></div></div>';
+    box.hidden=false;
+    play(660);
+  }
+  function animateMove(event){
+    const el=document.querySelector('#ally [data-unit="'+event.actor+'"]');
+    const prev=el?.getBoundingClientRect();
+    field(event.snapshot,0);
+    const moved=document.querySelector('#ally [data-unit="'+event.actor+'"]');
+    if(!moved||!prev||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    const target=moved.getBoundingClientRect();
+    moved.animate([{transform:'translate('+(prev.left-target.left)+'px,'+(prev.top-target.top)+'px)'},
+      {transform:'translate(0,0)'}],{duration:480/profile.rate,easing:'ease-in-out'});
+  }
+  async function animate(event,openings) {
     const s=event.snapshot;
     if(event.shown){
       const overlay=$('reveal');
@@ -585,9 +634,16 @@
       const added=G.living(s,1).find(u=>u.born===s.round);
       if(added) document.querySelector('.unit[data-unit="'+added.uid+'"]')?.classList.add('new');
     }
-    if(event.opening)$('round').textContent='第 '+s.round+' 回合';
+    if(event.opening)showOpening(event,openings);
+    if(event.from!=null)animateMove(event);
     const lead=document.querySelector('.unit[data-unit="'+(event.actor||event.trigger)+'"]');
+    if(event.actor)document.querySelector('.unit.current')?.classList.remove('current');
     if(lead)lead.classList.add('acting');
+    if(event.opening)lead?.classList.add('channeling');
+    if(event.direct){
+      const target=$(event.defender?'opponent':'army');
+      target.animate([{boxShadow:'0 0 0 transparent'},{boxShadow:'0 0 24px #ff8161',background:'#ad3423'},{boxShadow:'none'}],{duration:790/profile.rate});
+    }
     const token=document.querySelector('.token[data-unit="'+event.actor+'"]');
     token?.classList.add('acting');
     cue(event.label);
@@ -603,7 +659,7 @@
     for(const {uid,delta} of event.changes) {
       const u=s.units.find(x=>x.uid===uid), el=document.querySelector('.unit[data-unit="'+uid+'"]');
       if(!el)continue;
-      el.classList.add(u.hp?'hit':'down');
+      el.classList.add(!u.hp?'down':delta>0?'recover':'hit');
       const pop=document.createElement('span');
       pop.className='popup'+(delta>0?' heal':'');
       pop.textContent=delta===0?'格擋':(delta>0?'+':'')+delta;
@@ -615,23 +671,29 @@
       for(const fx of [el,pop]) for(const a of fx.getAnimations()) a.playbackRate=profile.rate;
       if(!u.hp) document.querySelector('.token[data-unit="'+uid+'"]')?.remove();
     }
-    await delay(630);
+    if(event.opening){
+      await new Promise(done=>setTimeout(done,openingDuration()-180/profile.rate));
+      $('opening').hidden=true;
+      lead?.classList.remove('channeling');
+    }else await delay(630);
     lead?.classList.remove('acting');token?.remove();
     if(event.shifted)field(s,1);
     document.querySelectorAll('.popup').forEach(el=>el.remove());
-    document.querySelectorAll('.hit').forEach(el=>el.classList.remove('hit'));
+    document.querySelectorAll('.hit,.recover').forEach(el=>el.classList.remove('hit','recover'));
   }
   async function proceed(choice=null,auto=false){
     if(busy||state.result)return;
-    const plan=auto?G.resolve(state):G.advance(state,choice);
+    const plan=auto?G.autoAttack(state):G.advance(state,choice);
     if(!plan)return;
     hide();busy=true;
     try{
       render();
-      for(const event of plan.events)await animate(event);
+      const openings=plan.events.filter(e=>e.opening);
+      for(const event of plan.events)await animate(event,openings);
     }catch(error){
       console.error('戰鬥演出中斷',error);
     }finally{
+      $('opening').hidden=true;
       for(const event of plan.events)record(event.log,event.snapshot.round);
       state=plan.state;history=[];logs=logs.slice(-80);
       if(state.result==='win')profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);

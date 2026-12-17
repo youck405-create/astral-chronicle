@@ -55,7 +55,7 @@ test('Lv3 cannot come out on 5 SP at zero influence, even if the player invests 
   const a=round(s);assert.equal(a.levels.holy,3);assert.ok(G.deploy(a,'marshal',1));
 });
 test('one play per round, setting a spell spends only once, no effect until the next turn',()=>{
-  let s=battle('knight','dawn','cleric','knight');
+  let s=battle('knight','dawn','cleric','knight');foe(s,'golem');
   assert.ok(G.deploy(s,'knight',4));assert.deepEqual(s.deck,['dawn','cleric','knight']);
   assert.equal(G.setSpell(s,'dawn'),false);assert.equal(G.deploy(s,'cleric',1),false);
   s=round(s);const before=s.sp;
@@ -93,7 +93,7 @@ test('same AGI is randomized and the chosen order survives a save and reload',()
   const saved=JSON.parse(JSON.stringify(b.state));
   assert.equal(G.advance(saved,{type:'skill',uid:v.uid}),null);
   assert.equal(G.advance(saved,{type:'attack',uid:u.uid}).events[0].actor,u.uid);
-  assert.equal(G.invest(saved,'moon'),false);assert.equal(G.move(saved,u.uid,3),false);
+  assert.equal(G.invest(saved,'moon'),false);assert.ok(G.movePreview(saved,u,3));assert.equal(friend(saved)[0].cell,1);
 });
 test('manual action replaces normal attack, supports choosing a particular enemy',()=>{
   const s=battle('cavalier');const u=G.deploy(s,'cavalier',1);foe(s);const v=foe(s,'imp',4);
@@ -129,7 +129,8 @@ test('AI revives with a real copy and 1 SP, no repeat on the next turn',()=>{
   const s=battle('meteor');const u=foe(s,'slime',0,12);
   G.setSpell(s,'meteor',u.uid);const t=round(s);
   assert.equal(t.closed[0].side,1);t.pending=['slime'];
-  const r=round(t);assert.equal(r.enemySP,t.enemySP+1);assert.equal(r.pending.length,0);
+  const r=round(t);assert.equal(r.enemySP,t.enemySP-1-1+2); // Revival and direct attack.
+  assert.equal(r.pending.length,0);
   assert.deepEqual(r.grave[1],['slime']);assert.equal(enemy(r)[0].cell,0);
 });
 test('unaffiliated heroes have no level requirement or revival, same-name limit enforced',()=>{
@@ -156,7 +157,7 @@ test('grave magic restores a retired ally at the original position, no repeated 
   assert.deepEqual(s.grave[0],['rebirth']);
 });
 test('LP loss and support order, with a final unprotected LP',()=>{
-  let s=G.start();const names=s.support[0].map(k=>G.supports[k][0]);
+  let s=battle();foe(s,'slime');const names=s.support[0].map(k=>G.supports[k][0]);
   for(let i=0;i<6;i++){
     const r=G.resolve(s);s=r.state;
     assert.equal(s.lp[0],5-i);assert.equal(s.result,i===5?'loss':null);
@@ -225,9 +226,10 @@ test('only four heroes open on every transition, before the next action, with no
   assert.equal(mech.hp,10);
   assert.equal(G.speed(s,owl),8);assert.equal(G.attack(s,gun),20);assert.equal(G.defense(s,mech),2);
   for(let i=1;i<=3;i++){
+    s.queue=[]; // Exercise the transition with all actions already spent.
     const r=G.resolve(JSON.parse(JSON.stringify(s)));
     s=r.state;
-    assert.deepEqual(r.events.filter(e=>e.opening).map(e=>e.trigger),[1,2,3,4]);
+    assert.deepEqual(r.events.filter(e=>e.opening).map(e=>e.trigger),[1,4,2,3]);
     assert.equal(G.at(s,0,0).hp,10+i*4);
     assert.equal(G.speed(s,G.at(s,0,6)),10);
     assert.equal(G.defense(s,G.at(s,0,0)),4);
@@ -250,7 +252,9 @@ test('entry heal and summons happen once, even after moving, reload, and revival
   let s=battle('knight','oracle','oracle');
   const k=G.deploy(s,'knight',0);k.hp=10;s.played=null;
   const u=G.deploy(s,'oracle',1);
-  assert.equal(k.hp,14);G.move(s,u.uid,8);assert.equal(k.hp,14);
+  assert.equal(k.hp,14);s.queue=[u.uid,k.uid];
+  s=G.advance(s,{type:'move',uid:u.uid,cell:8}).state;
+  assert.equal(G.at(s,0,0).hp,14);
   s=round(JSON.parse(JSON.stringify(s)));assert.equal(G.at(s,0,0).hp,14);
   s.units=s.units.filter(v=>v.uid!==u.uid);
   s.closed.push({...u,round:1});assert.ok(G.revive(s,u.uid));
@@ -265,21 +269,21 @@ test('formation changes recalculate self and allied effects, including after rev
   const m=G.deploy(s,'marshal',1);s.played=null;
   const k=G.deploy(s,'knight',0);
   assert.equal(G.defense(s,k),7);
-  G.move(s,m.uid,6);assert.equal(G.defense(s,k),5);
-  G.move(s,m.uid,2);assert.equal(G.defense(s,k),7);
+  m.cell=6;assert.equal(G.defense(s,k),5);
+  m.cell=2;assert.equal(G.defense(s,k),7);
   s.units=s.units.filter(v=>v.uid!==m.uid);
   s.closed.push({...m,round:1});s.round=2;
   assert.equal(G.defense(s,k),3);
   const v=G.revive(s,m.uid);
   assert.equal(G.defense(s,k),5);assert.equal(G.defense(s,v),3);
-  G.move(s,k.uid,5);assert.equal(G.defense(s,k),0);
+  k.cell=5;assert.equal(G.defense(s,k),0);
 });
 test('oracle gains 1 SP on even-round normal attacks only in the rear row',()=>{
   const s=battle('oracle');s.round=2;
   const u=G.deploy(s,'oracle',8);foe(s);
   assert.equal(round(s).sp,s.sp+3);
-  G.move(s,u.uid,3);assert.equal(round(s).sp,s.sp+2);
-  G.move(s,u.uid,7);assert.equal(round(s).sp,s.sp+3);
+  u.cell=3;assert.equal(round(s).sp,s.sp+2);
+  u.cell=7;assert.equal(round(s).sp,s.sp+3);
   s.round=3;assert.equal(round(s).sp,s.sp+2);
 });
 test('remaining actions include current unit and exclude stopped, defeated and previous units',()=>{
@@ -296,4 +300,96 @@ test('remaining actions include current unit and exclude stopped, defeated and p
   assert.equal(r.state.round,2);assert.equal(r.state.queue,null);
   assert.deepEqual(r.events.filter(e=>e.actor&&!e.label.includes('停動')).map(e=>e.actor),[a.uid,v.uid,b.uid]);
   assert.ok(G.advance(r.state).state.queue);
+});
+test('direct attacks ignore distance and allies, cost one SP and trigger one support per hit',()=>{
+  const s=battle('knight','mech','marshal');
+  const a=G.deploy(s,'knight',8);s.played=null;
+  const b=G.deploy(s,'mech',3);s.played=null;
+  const c=G.deploy(s,'marshal',0);
+  s.queue=[a.uid,b.uid,c.uid];s.sp=2;
+  s.closed.push({id:'slime',side:1,cell:0,round:s.round,uid:s.next++});
+  assert.equal(G.cards[a.id].range,1);
+  assert.equal(G.advance(s,{type:'attack',uid:a.uid}),null);
+  const r=G.advance(s,{type:'direct',uid:a.uid});
+  assert.equal(r.state.lp[1],5);assert.equal(r.state.sp,1);assert.equal(r.state.enemySP,s.enemySP+3);
+  assert.equal(r.events.filter(e=>e.lp).length,1);
+  assert.equal(G.advance(r.state,{type:'direct',uid:a.uid}),null);
+  const t=G.advance(r.state,{type:'direct',uid:b.uid}).state;
+  assert.equal(t.sp,0);assert.equal(t.lp[1],4);
+  assert.equal(G.advance(t,{type:'direct',uid:c.uid}),null);
+  const u=G.advance(t,{type:'standby',uid:c.uid}).state;
+  assert.equal(u.lp[1],4);assert.equal(u.round,2);assert.equal(u.sp,2);
+});
+test('a living out-of-range defender prevents direct attacks and auto pauses when the final defender falls',()=>{
+  const s=battle('knight','mage');
+  const k=G.deploy(s,'knight',8);s.played=null;
+  const m=G.deploy(s,'mage',3);foe(s,'slime',8,1);
+  s.queue=[k.uid,m.uid];
+  assert.equal(G.targets(s,k).length,0);
+  assert.equal(G.advance(s,{type:'direct',uid:k.uid}),null);
+  s.queue=[m.uid,k.uid];s.lp[1]=1;
+  const t=G.autoAttack(s).state;
+  assert.deepEqual(t.queue,[k.uid]);assert.equal(t.sp,s.sp);assert.equal(t.lp[1],1);
+  assert.equal(t.closed.length,1);
+  const r=G.advance(t,{type:'direct',uid:k.uid});
+  assert.equal(r.state.sp,s.sp-1);assert.equal(r.state.result,'win');assert.equal(r.state.lp[1],0);
+  assert.equal(r.state.round,1);assert.equal(r.state.queue,null);
+});
+test('computer direct attacks require SP and an action, with no automatic LP deductions',()=>{
+  const s=battle();s.enemySP=1;
+  const a=foe(s,'slime',8),b=foe(s,'slime',1);
+  s.queue=[a.uid,b.uid];s.closed=[{id:'knight',uid:3,side:0,cell:0,round:s.round}];
+  const r=G.advance(s);
+  assert.equal(r.state.lp[0],5);assert.equal(r.state.enemySP,2);
+  assert.equal(r.events.filter(e=>e.direct).length,1);
+  assert.equal(r.events[0].actor,a.uid);
+  s.enemySP=0;assert.equal(round(s).lp[0],6);
+  s.enemySP=3;a.stop=1;b.stun=1;
+  assert.equal(round(s).lp[0],6);
+});
+test('move consumes only this action and rejects occupied, closed, invalid and off-turn squares',()=>{
+  const s=battle('marshal','knight');
+  const m=G.deploy(s,'marshal',1);s.played=null;
+  const k=G.deploy(s,'knight',2);
+  const move={type:'move',uid:m.uid,cell:8};
+  assert.equal(G.advance(s,move),null);
+  s.queue=[m.uid,k.uid];
+  s.closed=[{id:'oracle',uid:3,side:0,cell:4,round:s.round}];
+  for(const cell of [-1,1,2,4,9,1.5,undefined])assert.equal(G.advance(s,{...move,cell}),null);
+  assert.equal(G.advance(s,{...move,uid:k.uid}),null);
+  const r=G.advance(s,move);
+  assert.equal(r.state.sp,s.sp);assert.equal(r.events.length,1);
+  assert.equal(G.at(r.state,0,8).uid,m.uid);assert.equal(G.at(r.state,0,1),undefined);
+  assert.equal(G.defense(r.state,k),G.defense(s,k)-2);
+  assert.deepEqual(r.state.queue,[k.uid]);
+  for(const type of ['move','attack','standby','skill','direct'])assert.equal(G.advance(r.state,{...move,type}),null);
+});
+test('standby restores one quarter of max HP rounded up without overflow or another command',()=>{
+  const s=battle('oracle','knight');
+  const u=G.deploy(s,'oracle',8);s.played=null;
+  const k=G.deploy(s,'knight',0);const target=foe(s);
+  s.queue=[u.uid,k.uid];s.sp=0;
+  for(const [start,end] of [[1,8],[21,27],[27,27]]){
+    u.hp=start;const r=G.advance(s,{type:'standby',uid:u.uid});
+    assert.equal(G.at(r.state,0,8).hp,end);assert.equal(r.state.sp,0);
+    assert.equal(enemy(r.state)[0].hp,target.hp);
+    assert.deepEqual(r.state.queue,[k.uid]);assert.equal(r.events.length,1);
+    assert.equal(G.advance(r.state,{type:'standby',uid:u.uid}),null);
+  }
+});
+test('openings use current AG after SET with randomized ties, frozen before hero bonuses',()=>{
+  const s=battle('mech','owl','wind');
+  const a=G.deploy(s,'mech',1);s.played=null;const b=G.deploy(s,'owl',8);s.played=null;
+  a.ag=4;
+  G.setSpell(s,'wind');s.queue=[];
+  for(const [roll,order] of [[0,[b.uid,a.uid]],[.99,[a.uid,b.uid]]]){
+    const r=G.resolve(s,()=>roll);
+    assert.ok(r.events[0].shown);
+    const open=r.events.filter(e=>e.opening);
+    assert.deepEqual(open.map(e=>e.trigger),order);
+    assert.deepEqual(open.map(e=>e.ag),[11,11]);
+    assert.equal(G.speed(r.state,G.at(r.state,0,8)),13);
+  }
+  b.frozen=2;
+  assert.deepEqual(G.resolve(s,()=>0).events.filter(e=>e.opening).map(e=>e.ag),[11,8]);
 });
