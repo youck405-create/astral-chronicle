@@ -1,11 +1,12 @@
 {
-  "name": "星界編年史",
-  "short_name": "星界編年史",
-  "description": "原創日系奇幻卡牌戰鬥原型",
-  "lang": "zh-TW",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#0b0e19",
-  "theme_color": "#101322"
+  "name":"星界編年史",
+  "short_name":"星界編年史",
+  "description":"原創日系奇幻單機卡牌戰鬥",
+  "lang":"zh-TW",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#081122",
+  "theme_color":"#0b1327",
+  "icons":[{"src":"sigil.svg","type":"image/svg+xml","sizes":"any"}]
 }

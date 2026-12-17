@@ -2,82 +2,60 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101322">
-  <meta name="description" content="星界編年史：原創日系奇幻卡牌戰鬥原型">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1327">
+  <meta name="description" content="星界編年史，原創日系奇幻單機卡牌戰鬥。編排你的四張手牌，穿越星門，挑戰蝕日魔王。">
   <title>星界編年史｜Astral Chronicle</title>
+  <link rel="icon" href="sigil.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=02">
+  <link rel="preload" href="assets/cards.webp" as="image">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand-mark">✦</div>
-      <div class="brand-copy"><div class="eyebrow">ASTRAL CHRONICLE</div><h1>星界編年史</h1></div>
-      <div class="version">Prototype 0.1</div>
+  <div class="sky"></div>
+  <main>
+    <header>
+      <img src="sigil.svg" alt="" width="40" height="40">
+      <div class="brand"><h1>星界編年史</h1><small>ASTRAL CHRONICLE</small></div>
+      <button id="rate" aria-label="切換戰鬥速度">1×</button>
+      <button id="sound" aria-label="開關音效"></button>
+      <button id="log" aria-label="戰鬥紀錄"></button>
+      <button id="help" aria-label="玩法說明"></button>
     </header>
-
-    <main>
-      <section class="intro panel">
-        <div>
-          <div class="eyebrow">CHAPTER 01 · 星門試煉</div>
-          <h2>命運的第一場交鋒</h2>
-          <p>召喚你的同伴，掌握速度與行動順序，迎戰星界中的敵人。</p>
-        </div>
-        <div class="chapter-glyph" aria-hidden="true">✧</div>
-      </section>
-
-      <section class="status-row" aria-label="戰鬥狀態">
-        <div class="status-card"><span>回合</span><strong id="round">1</strong></div>
-        <div class="status-card"><span>我方 SP</span><strong><span id="sp">3</span><small> / 10</small></strong></div>
-        <div class="status-card"><span>我方存活</span><strong id="ally-count">0</strong></div>
-        <div class="status-card"><span>敵方存活</span><strong id="enemy-count">0</strong></div>
-      </section>
-
-      <section class="battlefield panel">
-        <div class="field-heading">
-          <div><span class="side-label enemy-label">ENEMY</span><h2>混沌軍勢</h2></div>
-          <span class="field-note" id="enemy-note">敵方等待行動</span>
-        </div>
-        <div id="enemy-field" class="unit-grid enemy-grid" aria-live="polite"></div>
-        <div class="field-divider"><span>✦ 星界戰線 ✦</span></div>
-        <div class="field-heading">
-          <div><span class="side-label ally-label">ALLY</span><h2>你的軍勢</h2></div>
-          <span class="field-note" id="ally-note">等待召喚</span>
-        </div>
-        <div id="ally-field" class="unit-grid ally-grid" aria-live="polite"></div>
-      </section>
-
-      <section class="summon-panel panel">
-        <div class="section-heading">
-          <div><span class="eyebrow">SUMMONING</span><h2>召喚手牌</h2></div>
-          <span class="hint">選擇卡牌召喚至戰場</span>
-        </div>
-        <div id="hand" class="hand-grid"></div>
-      </section>
-
-      <section class="action-row">
-        <button id="end-turn" class="primary-button">結束回合 <span>→</span></button>
-        <button id="restart" class="secondary-button">重新開始</button>
-      </section>
-
-      <section class="log-panel panel">
-        <div class="section-heading"><div><span class="eyebrow">BATTLE RECORD</span><h2>戰鬥紀錄</h2></div><span class="hint">最新紀錄置頂</span></div>
-        <ol id="battle-log" class="battle-log" aria-live="polite"></ol>
-      </section>
-
-      <div id="result-overlay" class="result-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
-        <div class="result-card">
-          <div class="result-sigil">✦</div>
-          <div class="eyebrow">BATTLE RESULT</div>
-          <h2 id="result-title">戰鬥結束</h2>
-          <p id="result-text"></p>
-          <button id="play-again" class="primary-button">再次挑戰 <span>↻</span></button>
-        </div>
+    <section class="title">
+      <button id="map">關卡</button>
+      <div><small id="stage"></small><h2 id="chapter"></h2></div>
+      <button id="reset">重來</button>
+    </section>
+    <div class="line enemy"><b>敵方</b><span id="warning"></span></div>
+    <section class="field enemy" id="enemy" aria-label="敵方陣容"></section>
+    <section class="middle">
+      <div class="track"><b id="round"></b><div id="order" aria-label="行動順序"></div></div>
+      <div id="cue" role="status"></div>
+    </section>
+    <section class="field ally" id="ally" aria-label="我方陣容"></section>
+    <div class="line ally"><b>我方</b><span id="note"></span></div>
+    <section class="tray">
+      <div class="handbar">
+        <span id="sp"></span><span id="meter"></span>
+        <button id="deck">編隊</button>
       </div>
-    </main>
-    <footer>ASTRAL CHRONICLE · 原創單機卡牌戰鬥企劃</footer>
-  </div>
-  <script src="game.js"></script>
+      <div id="hand" aria-label="召喚手牌"></div>
+      <div class="actions">
+        <button id="undo" aria-label="撤銷上一步"></button>
+        <button id="spell"></button>
+        <button class="primary" id="go"></button>
+      </div>
+    </section>
+  </main>
+  <dialog id="panel" aria-labelledby="heading">
+    <div class="sheet">
+      <div class="head"><h2 id="heading"></h2><button id="close" aria-label="關閉"></button></div>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <noscript>請啟用 JavaScript 來遊玩星界編年史。</noscript>
+  <script src="engine.js?v=02"></script>
+  <script src="game.js?v=02"></script>
 </body>
 </html>
