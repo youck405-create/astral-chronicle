@@ -216,7 +216,7 @@ p,.sub{color:#c2d0e7;font-size:14px;line-height:1.65}
 .art.extra::before{background-image:url(assets/empires.webp);background-size:500% 200%;width:max(103cqw,78cqh)}
 #stage{letter-spacing:.1em;font:600 12px system-ui}
 #army.night{color:#f5cdff;background:#471e68}
-main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(42px,6svh,62px) clamp(52px,7svh,75px) clamp(42px,5.7svh,54px) minmax(129px,1fr) 56px minmax(129px,1fr) clamp(55px,7.8svh,78px) auto;min-height:0;height:100svh;max-height:1200px}
+main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(42px,6svh,62px) clamp(52px,7svh,75px) clamp(42px,5.7svh,54px) minmax(129px,1fr) clamp(108px,14.5svh,134px) minmax(129px,1fr) auto;min-height:0;height:100svh;max-height:1200px}
 header,.title,.line{height:auto;min-height:0}
 .title h2{font-size:clamp(19px,3svh,27px)}
 .title button,.handbar button{min-height:32px;padding-block:4px}
@@ -284,7 +284,7 @@ header,.title,.line{height:auto;min-height:0}
  .summon .crest{width:18px;height:18px;font-size:11px}
 }
 @media(max-height:700px){
- main{grid-template-rows:40px 44px 39px minmax(106px,1fr) 47px minmax(106px,1fr) 48px auto}
+ main{grid-template-rows:40px 44px 39px minmax(106px,1fr) 96px minmax(106px,1fr) auto}
  #hand{height:max(86px,14svh)}
  .track{min-height:22px}
  .token{width:20px}

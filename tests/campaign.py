@@ -45,6 +45,13 @@ with sync_playwright() as p:
     for w,h in [(320,640),(393,852),(412,915),(1280,860),(360,684),(360,780)]:
         a.set_viewport_size({'width':w,'height':h})
         check()
+        assert a.evaluate('''()=>{
+            const enemy=document.querySelector('#foeSlots'),own=document.querySelector('#slots');
+            return [...enemy.children].every((card,i)=>{
+              const back=card.getBoundingClientRect(),face=own.children[i].getBoundingClientRect();
+              return back.width>=20 && back.left===face.left && back.bottom<=face.top;
+            }) && document.querySelector('.middle').scrollHeight<=document.querySelector('.middle').clientHeight;
+        }''')
     assert state()['sp']==state()['enemySP']==5
     tap('#rate');tap('#rate')
     assert a.locator('#deck').count()==0
@@ -135,6 +142,14 @@ with sync_playwright() as p:
     assert a.locator('#go').is_hidden() and a.locator('[data-do=direct]').is_enabled()
     snap('direct');do('direct');wait()
     assert state()['lp'][1]==5 and state()['sp']==0
+    assert a.locator('#foeAssist').inner_text()=='支援 4/5'
+    assert a.locator('#foeSlots .spent').count()==1 and not a.locator('#foeSlots .art').count()
+    assert a.locator('#assist').inner_text()=='支援 5/5'
+    tap('#foeNote')
+    assert '支援 4 / 5' in a.locator('#content').inner_text() and not a.locator('#content .item').count()
+    tap('#close')
+    a.reload();enter()
+    assert a.locator('#foeAssist').inner_text()=='支援 4/5'
     assert a.locator('[data-do=direct]').is_disabled()
     assert '+4 HP' in a.locator('[data-do=standby]').inner_text()
     do('standby');wait()

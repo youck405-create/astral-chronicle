@@ -53,6 +53,15 @@ with sync_playwright() as pw:
         p.locator('main').wait_for(timeout=15000)
         assert not p.locator('#deck').count() and not p.locator('#reset').is_enabled()
         tap(p,'#rate');tap(p,'#rate')
+    def support(p,own,enemy):
+        assert p.locator('#assist').inner_text()==f'支援 {own}/5'
+        assert p.locator('#foeAssist').inner_text()==f'支援 {enemy}/5'
+        assert p.locator('#foeSlots .back').count()==5
+        assert p.locator('#foeSlots .spent').count()==5-enemy
+        assert p.locator('#slots .spent').count()==5-own
+        assert p.locator('#foeSlots').text_content()=='' and not p.locator('#foeSlots .art').count()
+        assert p.locator('#slots .next').count()==int(own>0)
+    for p in [a,b]: support(p,5,5)
     assert b.locator('#go').is_disabled()
     for p in (a,b):
         assert p.evaluate("sent[0].type==='hello'&&!('support' in sent[0])&&sent.length===1")
@@ -69,6 +78,8 @@ with sync_playwright() as pw:
     wait(a,'我方行動')
     do(a,'direct')
     wait(b,'我方部署')
+    support(b,4,5)
+    support(a,5,4)
     assert '5 LP' in b.locator('#army').inner_text()
     assert b.locator('#slots .spent').count()==1
     assert b.locator('#slots .next').inner_text().endswith('神佑')
@@ -109,11 +120,15 @@ with sync_playwright() as pw:
     for i in range(6):
         for p in ((b,a) if i%2==0 else (a,b)):
             wait(p,'我方部署');tap(p,'#go')
-        wait(b,'我方行動');do(b,'direct')
+        wait(b,'我方行動')
+        support(a,5-i,5)
+        support(b,5,5-i)
+        do(b,'direct')
     for p in (a,b):
         p.locator('#panel[data-page=result]').wait_for()
     assert '勝利' in b.locator('#content').inner_text() and '落敗' in a.locator('#content').inner_text()
-    assert a.locator('#slots .spent').count()==5 and a.locator('#assist').inner_text()=='支援用盡'
+    support(a,0,5)
+    support(b,5,0)
     assert not errors,errors
     print('Complete peer match, all five support triggers and both results OK')
     print('Real two-peer deploy, direct attack, support, movement, combat, disconnect and restore OK')

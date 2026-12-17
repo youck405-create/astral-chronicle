@@ -310,24 +310,39 @@
   }
   function timeline(s,order=G.order(s)) {
     $('round').textContent='第 '+s.round+' 回合';
+    $('order').scrollLeft=0;
     $('order').innerHTML=order.map(u=>'<button class="token '+(u.side?'enemy':'ally')+'" data-unit="'+u.uid+'" aria-label="'+G.info(u).name+' 速度 '+G.speed(s,u)+'">'+art(u.id)+'<b>'+G.speed(s,u)+'</b></button>').join('');
   }
-  function cue(text) { $('cue').textContent=text; }
+  function cue(text) {
+    $('cue').textContent=text.replace(' ・ ','\n');
+    $('cue').scrollTop=0;
+  }
   function status(s){
     $('opponent').innerHTML=s.lp[1]+' LP<span class="pips">'+Array.from({length:6},(_,i)=>'<i class="'+(i<s.lp[1]?'lit':'')+'"></i>').join('')+'</span>';
     $('foeSP').textContent=s.enemySP+' SP';
     $('foeColors').innerHTML=enemyColors(s);
     $('enemyInfo').classList.toggle('danger',G.eclipse(s));
     $('enemyInfo').querySelector('.foeTitle').textContent=G.eclipse(s)?'日蝕':'敵方';
-    const used=Math.min(5,6-s.lp[0]);
-    $('army').textContent=s.lp[0]+' LP'+(G.moon(s)?' ☾':'');
-    $('army').classList.toggle('night',G.moon(s));
-    $('assist').textContent=used===5?'支援用盡':'支援 '+(5-used)+'/5';
-    $('slots').innerHTML=s.support[0].map((k,i)=>{
-      const [name,,id]=G.supports[k];
-      return '<i class="'+(i<used?'spent':i===used?'next':'')+'">'+art(id)+'<em>'+(i<used?'已用':i===used?'下一張':i+1)+'</em><strong>'+name+'</strong></i>';
-    }).join('');
+    supportStatus(s,1);
+    supportStatus(s,0);
     $('sp').textContent='SP '+s.sp;zones(s);
+  }
+  // One base LP survives after the five supports are spent. No opponent keys are needed.
+  const remainingSupport=lp=>Math.max(0,lp-1);
+  function supportStatus(s,side){
+    const lp=s.lp[side],left=remainingSupport(lp),used=5-left;
+    const life=$(side?'foeLife':'army'),bar=$(side?'foeNote':'note');
+    const slots=$(side?'foeSlots':'slots');
+    life.textContent=(side?'敵 ':'我 ')+lp+' LP'+(!side&&G.moon(s)?' ☾':'');
+    life.classList.toggle('night',!side&&G.moon(s));
+    $(side?'foeAssist':'assist').textContent='支援 '+left+'/5';
+    bar.setAttribute('aria-label',(side?'敵方':'我方')+' '+lp+' LP，支援剩 '+left+' 張。'+(side?'查看敵方戰況':'查看我方支援順序'));
+    slots.innerHTML=Array.from({length:5},(_,i)=>{
+      const spent=i<used;
+      if(side)return '<i class="back'+(spent?' spent':'')+'"></i>';
+      const [name,,id]=G.supports[s.support[0][i]];
+      return '<i class="'+(spent?'spent':i===used?'next':'')+'">'+art(id)+'<strong>'+name+'</strong></i>';
+    }).join('');
   }
   function zones(s){
     $('foeSet').textContent=s.set[1]?'SET ◆':'SET ◇';
@@ -427,11 +442,11 @@
       }else if(!s.queue)$('go').textContent=s.played?'完成部署':'略過出牌';
     }
     $('undo').disabled=busy||!history.length||!!s.result||!!s.queue;
-    for(const id of ['home','map','reset','help','log','note','enemyInfo'])$(id).disabled=busy;
+    for(const id of ['home','map','reset','help','log','note','foeNote','enemyInfo'])$(id).disabled=busy;
     if(excursion)$('reset').disabled=$('map').disabled=true;
     for(const id of ['enemy','ally','hand','order'])$(id).inert=busy||!!(s.control&&!s.result&&id==='hand');
     if(s.ride&&turn&&!busy)message='騎射 ・ 攻擊後可移動一次，或留在原位';
-    cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+(direct?' ・ 直攻無視距離':' ・ 選擇行動'):s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 等待行動'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
+    cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格 '+G.info(turn).name+(direct?' ・ 直攻無視距離':' ・ 選擇行動'):s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 等待行動'):'滑動選牌或點牌庫 ・ 每回合限一張'));
   }
   function show(kind,title,html) {
     modal=kind;$('panel').dataset.page=kind;
@@ -645,13 +660,13 @@
     }).join('');
     const down=s.closed.filter(u=>u.side).map(u=>G.info(u).name+'（第 '+(u.cell+1)+' 格）');
     show('enemyInfo','敵方戰況','<div class="foeFacts"><b>'+s.lp[1]+' / 6 LP</b><b>'+s.enemySP+' SP</b><b>SET '+(s.set[1]?'已設定':'空')+'</b></div>'+
-      '<div class="foeLevels">'+enemyColors(s)+'</div><p class="desc">牌庫 '+s.pending.length+' 張　墓地 '+s.grave[1].length+' 張　場上 '+units.length+' 名</p>'+
+      '<div class="foeLevels">'+enemyColors(s)+'</div><p class="desc">支援 '+remainingSupport(s.lp[1])+' / 5　牌庫 '+s.pending.length+' 張　墓地 '+s.grave[1].length+' 張　場上 '+units.length+' 名</p>'+
       (G.eclipse(s)?'<p class="bill">日蝕 ・ 首領將攻擊全體</p>':'')+
       (list||'<p class="bill">敵方無人防守，可花 1 SP 直攻 LP。</p>')+
       (down.length?'<p class="desc">蓋牌　'+down.join('、')+'</p>':''));
   }
   function supportView(){
-    show('support','我方支援','<p><b>'+state.lp[0]+' / 6 LP</b></p>'+state.support[0].map((k,i)=>{
+    show('support','我方支援','<p><b>'+state.lp[0]+' / 6 LP　支援 '+remainingSupport(state.lp[0])+' / 5</b></p>'+state.support[0].map((k,i)=>{
       const [name,text,id]=G.supports[k],used=i<6-state.lp[0];
       return '<div class="item '+(used?'spent':i===6-state.lp[0]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+G.cards[id].name+' ・ '+name+'</b><span class="sub">'+text+'</span></span>'+(used?'已用':i===6-state.lp[0]?'<strong>下一張</strong>':'')+'</div>';
     }).join(''));
@@ -877,7 +892,7 @@
     ['移動與休息','輪到單位時只能選一個指令。移動至己方任一空格或休息都不花 SP，並結束該單位本回合的行動。休息回復最大 HP 的四分之一，無條件進位，最多回到滿血。'],
     ['特殊技能','重生復活免 SP，需同名牌。騎射允許手動攻擊後再移動一次。復甦在入墓扣 LP 後，牌庫無同名牌時回收自身，每方所有卡共用一次，每局重置。'],
     ['復活','可復活單位 HP 歸零後原位蓋牌。下回合點蓋牌，付 1 SP（重生為 0 SP）並消耗牌庫同名牌，原卡入墓，滿血復活。不觸發登場被動，不占出牌次數。同名 3 張含首張，最多一般復活 2 次。'],
-    ['支援','前 5 次失去 LP，各立即發動一張支援。點下方支援列查看我方順序。敵方支援保密，點上方敵方資訊列可查看公開戰況。請在星港編輯牌組，開戰後鎖定。全軍效果只作用在當時在場的單位。'],
+    ['支援','前 5 次失去 LP，各立即發動一張支援。戰場中央上排為敵方卡背，下排為我方支援。灰色打叉代表已用，金框是我方下一張。點我方可查看順序，點敵方只顯示公開戰況。請在星港編輯牌組，開戰後鎖定。全軍效果只作用在當時在場的單位。'],
     ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或離場被動，不進墓地，也不扣 LP。'],
     ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
     ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。星月每 3 回合升起，暗系攻擊 +6、AG +1。'],
@@ -888,7 +903,7 @@
     state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.6.1</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.6.2</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
@@ -907,7 +922,7 @@
   };
   $('spell').onclick=()=>library();
   $('note').onclick=supportView;
-  $('enemyInfo').onclick=enemyView;
+  $('enemyInfo').onclick=$('foeNote').onclick=enemyView;
   document.querySelector('main').addEventListener('click',e=>{
     const b=e.target.closest('button');
     if(!b||busy)return;
@@ -951,6 +966,8 @@
       const hero=s.units.find(x=>x.uid===e.trigger);
       return '<span class="token ally '+(e.index===event.index?'casting':e.index<event.index?'spent':'')+'">'+art(hero.id)+'<b>'+e.ag+'</b></span>';
     }).join('');
+    const current=$('order').querySelector('.casting');
+    if(current)$('order').scrollLeft=current.offsetLeft-$('order').clientWidth/2+current.offsetWidth/2;
     const rect=$('enemy').getBoundingClientRect();
     box.style.top=(rect.top+rect.height/2)+'px';
     box.style.setProperty('--time',openingDuration()+'ms');
@@ -1002,7 +1019,8 @@
     if(event.sacrifice){field(s,0);field(s,1);}
     if(event.lp){
       const marker=$(event.label.startsWith('我')?'army':'opponent');
-      if(marker===$('army'))$('slots').children[5-s.lp[0]]?.classList.add('triggered');
+      const side=marker===$('army')?0:1;
+      if(s.lp[side]>0)$(side?'foeSlots':'slots').children[5-s.lp[side]]?.classList.add('triggered');
       marker.animate([{background:'#bc5122',transform:'scale(1.12)'},{background:'#061329',transform:'none'}],{duration:700/profile.rate});
     }
     strike(lead,event.changes);
