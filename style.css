@@ -207,3 +207,103 @@ p,.sub{color:#c2d0e7;font-size:14px;line-height:1.65}
   65%{transform:translateY(0) scale(1)}
  }
 }
+
+/* 星界爭霸 · battlefield */
+.holy{--accent:#ffda75}.moon{--accent:#ca97ff}.beast{--accent:#ff7968}.crystal{--accent:#69c9ff}
+.crest{display:inline-grid;place-items:center;font:bold 12px/1 system-ui;color:var(--accent);background:#0a1229e8;border:1px solid var(--accent);width:21px;height:21px;border-radius:6px}
+.summon .crest{position:absolute;right:3px;top:4px}
+.summon{--tint:var(--accent);box-shadow:inset 0 -3px var(--accent),0 3px 8px #0005}
+.summon .skill{color:var(--accent)}
+.art.extra::before{background-image:url(assets/empires.webp);background-size:500% 200%;width:max(103cqw,78cqh)}
+#stage{letter-spacing:.1em;font:600 12px system-ui}
+#army.night{color:#f5cdff;background:#471e68}
+main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(42px,6svh,62px) clamp(52px,7svh,75px) 25px minmax(141px,1fr) 56px minmax(141px,1fr) 25px auto;min-height:0;height:100svh;max-height:1200px}
+header,.title,.line{height:auto;min-height:0}
+.title h2{font-size:clamp(19px,3svh,27px)}
+.title button,.handbar button{min-height:32px;padding-block:4px}
+.line,.line span{font-size:clamp(11px,2.75vw,14px)}
+.line b,.line span{padding-block:1px}
+.field.enemy,.field.ally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));height:auto;min-height:0;margin:2px 0;gap:4px}
+.field .slot,.field .unit{max-width:none;width:100%;height:100%;border-radius:7px;min-height:0}
+.field .slot{background:linear-gradient(145deg,#0a1f3bab,#061126bf);border:1px solid #bbdcff5c;flex-direction:row;font-size:clamp(12px,3.4vw,15px);gap:5px;color:#d6eaff;box-shadow:inset 0 0 0 2px #090f2638}
+.field .slot.vacant{color:#ecd7ddc4;background:linear-gradient(155deg,#31132f99,#130e27b0);border-color:#ffb6b649}
+.field .slot svg{transform:none;width:14px;height:14px;opacity:.82}
+.field .unit{padding:1px 3px 2px 39%;border-color:var(--accent,var(--tint));box-shadow:0 2px 5px #0007;justify-content:center;align-items:stretch;background:#081326}
+.field .unit .face{position:absolute;inset:0 52% 0 0;border-radius:inherit;z-index:-2;overflow:hidden}
+.field .unit .art{inset:0}
+.field .unit .art::before{top:38%;transform:translateY(-38%)}
+.field.enemy .unit .art::before{top:50%;transform:translateY(-50%)}
+.field .unit::after{background:linear-gradient(90deg,transparent 23%,#0a132738 33%,#0a1327 48%);box-shadow:none}
+.field .unit .tag{font:600 10px/1.35 system-ui;top:1px;left:1px;color:var(--accent,var(--tint));padding:0 3px;background:#030816c4;border-radius:4px}
+.field .unit .rank{position:absolute;left:2px;bottom:0px;color:var(--gold);font-size:12px}
+.field .unit .name,.field.ally .unit .name,.field.enemy:not(.dense) .unit .name{font-size:clamp(10px,2.92vw,16px);line-height:1.35}
+.field .unit .life,.field.ally .unit .life{font-size:clamp(11px,3vw,15px);line-height:1.35}
+.field .hp{height:4px;margin:2px 4px 0}
+.field .unit[data-king]{border-color:#ffbe5c;box-shadow:0 0 12px #d94154ba}
+.field .unit.acting{border-color:#fff7c4;box-shadow:0 0 11px #ffdd83;transform:scale(1.04)}
+.middle{margin:2px 0;padding:2px 5px}
+.track{min-height:26px;gap:4px}
+#round{font-size:12px}
+#order{gap:4px}
+#order::after{min-width:0}
+.token{width:24px;min-width:0}
+#cue{padding:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tray{margin:3px 0 0;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+.handbar{height:clamp(37px,5svh,53px)}
+#hand{height:clamp(92px,15svh,171px);min-height:0}
+.actions{margin-top:7px}
+.actions button{min-height:clamp(41px,5.8svh,55px)}
+#spell{width:32%;font-size:clamp(12px,3.4vw,17px)}
+#spell svg{width:1em}
+#meter{gap:3px}
+#meter i{width:clamp(7px,2.5vw,19px)}
+.bio{display:flex;align-items:center;gap:14px}
+.bio .portrait{width:32%;margin:0;flex:none}
+.bio b,.desc b,.item b{color:var(--accent,var(--gold))}
+.bio .desc{font-size:14px;margin-top:4px}
+.stats{background:#030b1e6b;border-radius:8px;padding:7px 3px;margin:12px 0}
+.stats span{text-align:center;font-size:12px;color:#abc2dc}
+.stats strong{display:block;color:white;font-size:16px}
+.positions,.tabs,.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0 0}
+.position,.faction,.chosen{border:1px solid #87c7eb85;background:#133159;border-radius:7px;padding:8px 0;min-height:45px;font-size:14px}
+.position:disabled{background:#060e1e;border-color:#333f54;color:#8497ad}
+.position small{letter-spacing:0;color:#ffac83}
+.position.far:enabled{background:#40283c;border-color:#c6724d}
+.choices,.tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0;min-height:42px}
+.chosen,.faction{color:var(--accent);border-color:var(--accent);background:#09142b;font-size:clamp(11px,3.2vw,14px)}
+.chosen{font-size:clamp(10px,2.73vw,12px);padding:4px 0}
+.chosen .mini{display:block;margin:0 auto 4px;aspect-ratio:1}
+.faction.active{background:var(--accent);color:#0c1328;font-weight:bold}
+.fixed{position:sticky;bottom:-15px;padding:8px 0 12px;background:#0b1429;z-index:2}
+#content .item.selected{border-color:var(--accent,#ebca87);background:#172844}
+#content .item:disabled{opacity:.75}
+@media(max-width:355px){
+ .field .unit .name,.field.enemy:not(.dense) .unit .name,.field.ally .unit .name{font-size:9.5px}
+ .field .unit .tag{font-size:9px}
+ #spell svg{display:none}
+ .cost{min-width:20px;font-size:15px}
+ .summon .crest{width:18px;height:18px;font-size:11px}
+}
+@media(max-height:700px){
+ main{grid-template-rows:40px 46px 21px minmax(126px,1fr) 49px minmax(126px,1fr) 21px auto}
+ #hand{height:max(86px,14svh)}
+ .track{min-height:22px}
+ .token{width:20px}
+ .handbar{height:35px}
+ .actions{margin-top:5px}
+ .line.ally{display:flex}
+ #stage{display:block;font-size:11px}
+ .title h2{font-size:18px}
+ .middle{padding:1px 5px}
+ .summon{padding-bottom:3px}
+ .field.enemy,.field.ally{gap:3px}
+ .tray{padding-bottom:5px}
+}
+@media(min-width:760px){
+ .field .unit .face{right:53%}
+ #order{gap:9px}
+ .token{width:25px}
+ .field .unit .name,.field.ally .unit .name,.field.enemy:not(.dense) .unit .name{font-size:clamp(12px,1.8svh,18px)}
+ .field .unit .life,.field.ally .unit .life{font-size:clamp(11px,1.6svh,15px)}
+ .field .unit .hp{margin-inline:10px}
+}
