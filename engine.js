@@ -11,8 +11,8 @@
     cards[id]={id,name,faction,cost,hp,atk,speed,range,armor,skill,text,art:Object.keys(cards).length};
   }
   // The order matches the two portrait sheets. IDs persist across releases.
-  card('sprite','星火精靈','beast',2,22,8,8,2,0,'星火突襲','登場當回合攻擊 +5。');
-  card('knight','月影騎士','holy',3,38,10,5,1,3,'月盾','常駐防禦 3，每次受到攻擊減傷 3。');
+  card('sprite','星火精靈','beast',2,22,8,8,2,0,'星火突襲','登場回合攻擊 +5。');
+  card('knight','月影騎士','holy',3,38,10,5,1,0,'月盾','自身防禦 +3。');
   card('mage','風語術士','crystal',3,25,14,7,3,0,'風刃','對射程內其餘敵人各造成 4 點傷害。');
   card('cleric','晨曦祭司','holy',2,25,5,4,3,1,'晨光','攻擊前為損失生命最多的同伴回復 9 點，可治療自己。');
   card('archer','夜羽弓手','moon',2,19,9,7,3,0,'狙擊','命中中、後排時傷害 +5。');
@@ -23,8 +23,8 @@
   card('wolf','裂爪獸',null,0,32,9,5,1,0,'狂爪','自身生命剩一半以下時傷害 +5。');
   card('golem','幽光魔像',null,0,42,7,3,1,2,'岩甲','常駐防禦 2，每次受到攻擊減傷 2。');
   card('king','蝕日魔王',null,0,125,13,5,3,0,'日蝕','每 3 回合無視射程攻擊全體。生命剩一半以下時傷害 +4。');
-  card('marshal','聖壁軍團長','holy',3,43,8,3,1,3,'鐵壁','在前排時，同排其他同伴防禦 +2，效果不重疊。');
-  card('oracle','天翼司令','holy',2,27,6,5,3,1,'聖光供給','每逢偶數回合行動時回復 1 SP。');
+  card('marshal','聖壁軍團長','holy',3,43,8,3,1,3,'鐵壁','同排其他同伴防禦 +2，效果不重疊。');
+  card('oracle','天翼司令','holy',2,27,6,5,3,1,'聖光供給','偶數回合普攻時回復 1 SP。');
   card('witch','月冕女巫','moon',3,24,12,6,3,0,'亡魂契約','我方墓地每有 1 張牌，攻擊 +3，最多 +12。');
   card('reaper','冥夜劍士','moon',2,22,12,5,1,0,'死亡發動','倒下時對生命最低的敵人造成 12 點無視防禦的傷害，敵方失去 2 SP。');
   card('spy','影縛密探','moon',2,18,10,8,2,0,'封影','登場回合命中時使目標本回合無法再行動，敵方失去 2 SP。');
@@ -34,8 +34,8 @@
   card('sage','晶律學士','crystal',2,23,9,8,4,0,'魔法連鎖','連續回合施放魔法卡時，額外攻擊 +6。');
   card('frost','霜晶使者','crystal',2,27,10,9,3,2,'凝霜','命中的目標下回合 AG −3。');
   card('owl','時輪機鴞','free',1,14,5,8,3,0,'精密校準','我方有其他角色時攻擊 +2。');
-  card('mech','鋼鐵衛兵','free',2,29,7,4,1,2,'合金裝甲','常駐防禦 2。');
-  card('gun','魔導龍砲','free',3,22,15,3,4,0,'遠程砲擊','位於後排時攻擊 +5。');
+  card('mech','鋼鐵衛兵','free',2,29,7,4,1,0,'合金裝甲','自身防禦 +2。');
+  card('gun','魔導龍砲','free',3,22,15,3,4,0,'遠程砲擊','自身攻擊 +5。');
   card('whale','異界星鯨','free',4,42,13,5,3,1,'星海共鳴','攻擊增加四方影響力總和，最多 +6。');
   card('twilight','日月聖騎','dual',3,36,12,5,1,2,'暮光壁壘','星月升起時防禦再 +3。');
   card('phoenix','焰翼騎士','dual',3,33,13,6,2,1,'鳳炎','每次升階使防禦 +1。');
@@ -61,7 +61,7 @@
   spell('dawn','晨曦禱歌','holy',1,'我方全體回復 10 HP，獲得 3 SP。');
   spell('verdict','天秤裁決','holy',4,'指定敵方一格，將該格的非魔王單位直接送入墓地。','foe');
   spell('night','永夜帷幕','moon',2,'含本回合，固定星月升起 3 回合。');
-  spell('rebirth','靈芯重啟','moon',2,'選擇墓地一名可復活單位，於原位滿血復活。需空位，不重複開場。','grave');
+  spell('rebirth','靈芯重啟','moon',2,'選擇墓地一名可復活單位，於原位滿血復活。需空位，不觸發登場被動。','grave');
   spell('meteor','隕火','beast',2,'指定一名敵人，造成 24 點穿透傷害。','foe');
   spell('blaze','烈刃戰歌','beast',2,'本回合全軍攻擊 +8，場上火系單位永久升一階，最多兩階。');
   spell('return','潮汐回溯','crystal',2,'將一名非魔王敵人送回敵方牌庫底，不觸發死亡。','foe');
@@ -108,13 +108,19 @@
     fiend:{moon:2,beast:2},veil:{moon:1,crystal:2},wyrm:{beast:2,crystal:2}
   };
   const openings={
-    brood:['荒原突襲','最多特殊召喚兩名 12 HP 星火精靈衍生物，無開場。'],
-    clone:['鏡像','有空位時召喚一名 11 HP 魔偶複製體，無開場。'],
+    rush:['先鋒','本回合自身 AG +2。'],
+    guard:['守陣','本回合自身防禦 +2。'],
+    rally:['鼓舞','本回合自身攻擊 +3。'],
+    repair:['修復','為其他同伴各回復 4 HP。']
+  };
+  const entries={
+    brood:['荒原突襲','最多特殊召喚兩名 12 HP 星火精靈衍生物，不觸發登場被動。'],
+    clone:['鏡像','有空位時召喚一名 11 HP 魔偶複製體，不觸發登場被動。'],
     guard:['守陣','登場回合自身防禦 +2。'],
     rally:['鼓舞','登場回合自身攻擊 +3。'],
     rush:['先鋒','登場回合自身 AG +2。'],
-    repair:['修復','登場時為其餘同伴各回復 4 HP。'],
-    drain:['截流','登場時扣除敵方 1 SP。']
+    repair:['修復','為其他同伴各回復 4 HP。'],
+    drain:['截流','扣除敵方 1 SP。']
   };
   const reactions={
     heal:['再生','回復自身 3 HP。'],
@@ -135,7 +141,15 @@
     burst:['超載',2,'對射程內指定敵人造成兩倍攻擊傷害，計算防禦。'],
     focus:['補給',1,'行動時回復 3 SP。']
   };
-  // Card traits retain their original text. Timed effects have separate triggers.
+  // The first effect is a round opening for heroes and a one-time entry for other units.
+  const formations=[
+    'knight lancer marshal lion fang mech twilight phoenix fiend titan lycan chief cap cavalier',
+    'mage witch aurora wyrm doll raider whale',
+    'cleric archer oracle sage frost owl gun veil judge duchess admiral'
+  ];
+  formations.forEach((ids,i)=>{
+    for(const id of ids.split(' '))cards[id].passiveRow=i;
+  });
   const timing={
     titan:['guard','riposte','volley'],judge:['drain','heal','bind'],
     duchess:['drain','charge','feast'],lycan:['rush','riposte','burst'],doll:['clone','drain','mend'],
@@ -159,7 +173,11 @@
     const c=cards[id];
     c.need=requirements[id]||{[c.faction]:c.cost};
     c.colors=colors.filter(k=>c.need[k]);
-    [c.open,c.react,c.active]=skills;
+    const [effect,react,active]=skills;
+    c.react=react;
+    c.active=active;
+    if(c.faction==='free')c.open=effect;
+    else c.entry=effect;
   }
   const belongs=(u,k)=>cards[u.id].colors?.includes(k);
   const freshLevels=()=>Object.fromEntries(colors.map(k=>[k,0]));
@@ -197,7 +215,14 @@
     return u;
   }
   const pool=Object.keys(cards).filter(k=>cards[k].cost);
-  const heroes=pool.filter(k=>!cards[k].spell);
+  const unitIds=pool.filter(k=>!cards[k].spell);
+  const heroes=unitIds.filter(k=>cards[k].open);
+  const inPosition=u=>u.hp>0&&!u.token&&info(u).passiveRow===row(u.cell);
+  const aura=(s,id)=>living(s,0).some(u=>u.id===id&&inPosition(u));
+  const onEntry=(s,u)=>!u.token&&u.born===s.round&&!!info(u).entry;
+  const timed=(s,u,key)=>info(u).open===key
+    ? !u.token&&u.opened===s.round
+    : info(u).entry===key&&onEntry(s,u);
   // Campaign monsters pay their level and build influence just like player units.
   const beasts={slime:['crystal',1],imp:['beast',2],bat:['moon',2],wolf:['beast',2],golem:['holy',3],king:['moon',5]};
   for(const [id,[k,n]] of Object.entries(beasts)){
@@ -302,15 +327,35 @@
     }
   }
   function summon(s,id,cell){
-    if(!heroes.includes(id)||!vacant(s,0,cell)||!canPlay(s,id))return false;
+    if(!unitIds.includes(id)||!vacant(s,0,cell)||!canPlay(s,id))return false;
     pay(s,id);
     const u=spawn(s,id,0,cell);
-    u.opened=s.round;
-    if(info(u).open==='drain')s.enemySP=Math.max(0,s.enemySP-1);
-    if(info(u).open==='repair')for(const v of living(s,0))if(v!==u)v.hp=Math.min(info(v).hp,v.hp+4);
-    if(id==='raider')escort(s,'sprite',2);
-    if(id==='doll')escort(s,'doll',1);
+    switch(info(u).entry){
+      case 'drain':s.enemySP=Math.max(0,s.enemySP-1);break;
+      case 'repair':repair(s,u);break;
+      case 'brood':escort(s,'sprite',2);break;
+      case 'clone':escort(s,'doll',1);break;
+    }
     return u;
+  }
+  function repair(s,u){
+    const changes=[];
+    for(const v of living(s,u.side)){
+      if(v===u)continue;
+      const delta=Math.min(info(v).hp-v.hp,4);
+      if(delta>0){v.hp+=delta;changes.push({uid:v.uid,delta});}
+    }
+    return changes;
+  }
+  // SET damage and defeats resolve first. Rendering or restoring a save never retriggers this.
+  function openRound(s,emit){
+    for(const u of living(s,0)){
+      const c=info(u);
+      if(!c.open||u.token||u.opened===s.round)continue;
+      u.opened=s.round;
+      const changes=c.open==='repair'?repair(s,u):[];
+      emit({trigger:u.uid,opening:true,label:c.name+'・開場 '+openings[c.open][0],changes});
+    }
   }
   const deploy=summon;
   function spellTargets(s,id){
@@ -379,11 +424,11 @@
   const chain=s=>s.spellRound===s.round?s.chain:0;
   function speed(s,u){
     let ag=info(u).speed+(u.ag||0)+(s.wind===s.round?(u.side===s.windSide?3:-3):0);
-    if(u.side)ag-=Number(has(s,'judge'))+2*Number(has(s,'admiral'));
-    if(belongs(u,'moon'))ag+=Number(has(s,'duchess'))+(moon(s)?u.id==='lycan'?3:1:0);
-    if(belongs(u,'crystal')&&has(s,'cavalier'))ag++;
-    if(belongs(u,'beast')&&has(s,'raider'))ag++;
-    return Math.max(1,ag+(u.opened===s.round&&info(u).open==='rush'?2:0)-(u.frozen===s.round?3:0));
+    if(u.side)ag-=Number(aura(s,'judge'))+2*Number(aura(s,'admiral'));
+    if(belongs(u,'moon'))ag+=Number(aura(s,'duchess'))+(moon(s)?u.id==='lycan'&&inPosition(u)?3:1:0);
+    if(belongs(u,'crystal')&&aura(s,'cavalier'))ag++;
+    if(belongs(u,'beast')&&aura(s,'raider'))ag++;
+    return Math.max(1,ag+(timed(s,u,'rush')?2:0)-(u.frozen===s.round?3:0));
   }
   function move(s,uid,cell){
     const u=living(s,0).find(x=>x.uid===uid);
@@ -395,38 +440,45 @@
   function attack(s,u){
     const c=info(u);
     let value=c.atk+(u.power||0)+((u.side?s.enemyBlaze:s.blaze)===s.round?8:0);
-    if(u.side&&has(s,'judge'))value-=4;
-    if(belongs(u,'moon')&&has(s,'duchess'))value+=3;
-    if(belongs(u,'holy')&&has(s,'titan'))value+=4;
-    if(belongs(u,'beast')&&has(s,'chief'))value+=3;
-    if(belongs(u,'crystal')&&has(s,'cavalier')){
+    if(u.side&&aura(s,'judge'))value-=4;
+    if(belongs(u,'moon')&&aura(s,'duchess'))value+=3;
+    if(belongs(u,'holy')&&aura(s,'titan'))value+=4;
+    if(belongs(u,'beast')&&aura(s,'chief'))value+=3;
+    if(belongs(u,'crystal')&&aura(s,'cavalier')){
       const count=living(s,0).filter(v=>belongs(v,'crystal')).length;
       value+=3+2*Math.min(2,count-1);
     }
-    if(u.id==='lycan'&&moon(s))value+=9;
-    if(u.id==='cap')value+=Math.floor(u.hp/4);
-    if(u.id==='doll'&&living(s,0).some(v=>v.id==='doll'&&!v.token))value+=4;
-    if(u.opened===s.round&&c.open==='rally')value+=3;
+    if(u.id==='lycan'&&inPosition(u)&&moon(s))value+=9;
+    if(u.id==='cap'&&inPosition(u))value+=Math.floor(u.hp/4);
+    if(u.id==='doll'&&aura(s,'doll'))value+=4;
+    if(timed(s,u,'rally'))value+=3;
     if(u.charged===s.round)value+=5;
-    if(u.id==='owl'&&living(s,0).length>1)value+=2;
-    if(u.id==='gun'&&row(u.cell)===2)value+=5;
-    if(u.id==='whale')value+=Math.min(6,total(s));
-    if(u.id==='fiend')value+=Math.min(8,s.grave[0].length*2);
-    if(u.id==='wyrm')value+=Number(!!chain(s))*2;
+    if(u.id==='owl'&&inPosition(u)&&living(s,0).length>1)value+=2;
+    if(u.id==='gun'&&inPosition(u))value+=5;
+    if(u.id==='whale'&&inPosition(u))value+=Math.min(6,total(s));
+    if(u.id==='fiend'&&inPosition(u))value+=Math.min(8,s.grave[0].length*2);
+    if(u.id==='wyrm'&&inPosition(u))value+=Number(!!chain(s))*2;
     if(belongs(u,'moon')&&moon(s))value+=6;
     if(belongs(u,'beast'))value+=fireRank(s,u)*4;
     if(belongs(u,'crystal'))value+=Math.min(2,chain(s))*3;
-    if(u.id==='sage'&&chain(s)>=2)value+=6;
-    if(u.id==='witch')value+=Math.min(4,s.grave[0].length)*3;
-    if(u.id==='sprite'&&u.opened===s.round)value+=5;
-    if(u.hp*2<=c.hp)value+=({wolf:5,king:4,fang:8}[u.id]||0);
+    if(u.id==='sage'&&inPosition(u)&&chain(s)>=2)value+=6;
+    if(u.id==='witch'&&inPosition(u))value+=Math.min(4,s.grave[0].length)*3;
+    if(u.id==='sprite'&&onEntry(s,u))value+=5;
+    if(u.hp*2<=c.hp)value+=({wolf:5,king:4,fang:inPosition(u)?8:0}[u.id]||0);
     return value;
   }
   function defense(s,u){
-    const aura=row(u.cell)===0&&living(s,u.side).some(v=>v!==u&&v.id==='marshal'&&row(v.cell)===0);
-    const light=living(s,u.side).some(v=>v!==u&&v.id==='aurora'&&row(v.cell)===row(u.cell));
-    const bonus=(u.opened===s.round&&info(u).open==='guard'?2:0)+(u.id==='twilight'&&moon(s)?3:0)+(u.id==='phoenix'?fireRank(s,u):0);
-    return info(u).armor+bonus+(light?2:0)+(aura?2:0)+(u.def||0)+(u.id==='lycan'&&moon(s)?3:0);
+    const shared=id=>living(s,u.side).some(v=>v!==u&&v.id===id&&inPosition(v)&&row(v.cell)===row(u.cell));
+    let value=info(u).armor+(u.def||0)+(timed(s,u,'guard')?2:0);
+    if(shared('marshal'))value+=2;
+    if(shared('aurora'))value+=2;
+    if(inPosition(u)){
+      if(u.id==='knight')value+=3;
+      if(u.id==='mech')value+=2;
+      if((u.id==='twilight'||u.id==='lycan')&&moon(s))value+=3;
+      if(u.id==='phoenix')value+=fireRank(s,u);
+    }
+    return value;
   }
   const order=s=>s.queue?s.queue.map(uid=>s.units.find(v=>v.uid===uid)).filter(Boolean):s.units.filter(u=>u.hp>0).sort((a,b)=>speed(s,b)-speed(s,a)||a.uid-b.uid);
   // Range is spent on occupied horizontal rows, including allies ahead of the attacker.
@@ -513,10 +565,10 @@
     if(u.stun===s.round||u.stop>=s.round)return {actor:u.uid,label:c.name+'・停動',changes};
     if(victims.length&&!(u.id==='king'&&eclipse(s))){
       const chosen=victims.splice(Math.floor(random()*victims.length),1)[0];
-      if(u.id!=='mage')victims.length=0;
+      if(u.id!=='mage'||!inPosition(u))victims.length=0;
       victims.unshift(chosen);
     }
-    if(u.id==='cleric'){
+    if(u.id==='cleric'&&inPosition(u)){
       const missing=v=>info(v).hp-v.hp;
       const ally=living(s,0).sort((a,b)=>missing(b)-missing(a)||a.uid-b.uid)[0];
       if(missing(ally)){
@@ -524,29 +576,29 @@
         ally.hp+=delta;changes.push({uid:ally.uid,delta});tags.push(c.skill);
       }
     }
-    if(u.id==='oracle'&&s.round%2===0){gain(1);tags.push('聖光供給');}
+    if(u.id==='oracle'&&inPosition(u)&&s.round%2===0){gain(1);tags.push('聖光供給');}
     if(!victims.length)tags.push('射程不足');
     if(u.id==='king'&&u.hp*2<=c.hp)tags.push('暴怒');
-    if((u.id==='sprite'&&u.opened===s.round)||(u.id==='mage'&&victims.length>1)||
-       (u.id==='king'&&eclipse(s))||(u.id==='witch'&&s.grave[0].length)||
-       (u.id==='sage'&&chain(s)>=2)||(['wolf','fang'].includes(u.id)&&u.hp*2<=c.hp))tags.push(c.skill);
+    if((u.id==='sprite'&&onEntry(s,u))||(u.id==='mage'&&victims.length>1)||
+       (u.id==='king'&&eclipse(s))||(u.id==='witch'&&inPosition(u)&&s.grave[0].length)||
+       (u.id==='sage'&&inPosition(u)&&chain(s)>=2)||((u.id==='wolf'||(u.id==='fang'&&inPosition(u)))&&u.hp*2<=c.hp))tags.push(c.skill);
     let shifted=false;
     for(const [i,v] of victims.entries()){
       let damage=i&&u.id==='mage'?4:attack(s,u);
       if(row(v.cell)===2&&u.id==='bat')damage+=3;
-      if(row(v.cell)===2&&u.id==='veil'&&moon(s))damage+=8;
-      if(u.id==='lancer'&&v.hp*2<=info(v).hp){damage+=10;tags.push(c.skill);}
-      if(u.id==='archer'&&row(v.cell)>0){damage+=5;tags.push(c.skill);}
-      if(u.id==='lion'&&!row(v.cell)){damage+=5;tags.push(c.skill);}
+      if(row(v.cell)===2&&u.id==='veil'&&inPosition(u)&&moon(s))damage+=8;
+      if(u.id==='lancer'&&inPosition(u)&&v.hp*2<=info(v).hp){damage+=10;tags.push(c.skill);}
+      if(u.id==='archer'&&inPosition(u)&&row(v.cell)>0){damage+=5;tags.push(c.skill);}
+      if(u.id==='lion'&&inPosition(u)&&!row(v.cell)){damage+=5;tags.push(c.skill);}
       const hit=Math.min(v.hp,Math.max(0,damage-defense(s,v)));
       v.hp-=hit;
       changes.push({uid:v.uid,delta:-hit});
-      if(u.id==='spy'&&u.born===s.round&&hit){
+      if(u.id==='spy'&&onEntry(s,u)&&hit){
         v.stun=s.round;s.enemySP=Math.max(0,s.enemySP-2);tags.push('封影');
       }
       if(!v.hp)rankUp(u,tags);
-      if(v.hp&&u.id==='frost'&&hit){v.frozen=s.round+1;tags.push(c.skill);}
-      if(v.hp&&u.id==='tide'&&u.born===s.round&&v.id!=='king'&&vacant(s,1,v.cell+3)){
+      if(v.hp&&u.id==='frost'&&inPosition(u)&&hit){v.frozen=s.round+1;tags.push(c.skill);}
+      if(v.hp&&u.id==='tide'&&onEntry(s,u)&&hit&&v.id!=='king'&&vacant(s,1,v.cell+3)){
         v.cell+=3;shifted=true;tags.push(c.skill);
       }
     }
@@ -601,6 +653,8 @@
       do{collect();}while(s.units.some(u=>!u.hp));
     }
   }
+  const canChoose=(s,u)=>!u.side&&u.hp>0&&u.stun!==s.round&&!(u.stop>=s.round);
+  const remaining=s=>s.queue?order(s).filter(u=>canChoose(s,u)):[];
   function advance(state,choice=null,random=Math.random,auto=false){
     if(state.result)return null;
     const s=structuredClone(state),events=[];
@@ -630,7 +684,7 @@
     while(s.queue.length&&!s.result){
       const u=s.units.find(v=>v.uid===s.queue[0]);
       if(!u||!living(s,1-u.side).length){s.queue.shift();continue;}
-      if(!u.side&&u.stun!==s.round&&!(u.stop>=s.round)){
+      if(canChoose(s,u)){
         if(!choice&&!auto)return {state:s,events};
         if(choice){
           if(choice.uid!==u.uid||!['skill','attack'].includes(choice.type))return null;
@@ -656,11 +710,12 @@
     if(!s.result){
       s.round++;s.played=null;s.sp+=2;s.enemySP+=2;
       reveal(s,emit);
+      if(!s.result)openRound(s,emit);
     }
     return {state:s,events};
   }
   const resolve=(s,random=Math.random)=>advance(s,null,random,true);
-  const api={cards,heroes,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
+  const api={cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
     factions,groups,colors,openings,reactions,actions,quote,total,invest,deploy,advance,revive,release,revival,down,occupied,
     activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,move,
     setSpell,spellTargets,speed,attack,defense,order,moon,eclipse,targets,resolve};

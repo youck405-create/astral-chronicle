@@ -21,8 +21,8 @@ with sync_playwright() as p:
         a.wait_for_function("!document.querySelector('#go').disabled",timeout=18000)
         assert not errors,errors
     def step():
-        tap('#go')
-        if a.locator('[data-do=battle]').count(): do('battle')
+        tap('#go' if a.locator('#go').is_visible() else '[data-attack]')
+        if a.locator('[data-do=battle]').is_visible(): do('battle')
         wait()
     def sample(n):
         tap('#deck');do('presets');do('preset',n);do('apply')
@@ -51,7 +51,16 @@ with sync_playwright() as p:
     do('fund');do('summon','oracle,1')
     assert state()['levels']['holy']==2 and state()['sp']==1
     a.reload();assert state()['played']=='oracle'
+    tap('#ally .unit')
+    assert '登場被動' in a.locator('.book').inner_text() and '英雄開場' not in a.locator('.book').inner_text()
+    assert '後排限定 ・ 未生效' in a.locator('.book').inner_text()
+    assert a.locator('.position.matched').count()==3
+    do('move','1,8')
     step();snap('commands')
+    assert a.locator('#go').is_hidden() and a.locator('[data-attack]').is_visible()
+    tap('#inspect')
+    assert '後排限定 ・ 站位符合' in a.locator('.book').inner_text()
+    snap('oracle');tap('#close')
     assert state()['queue'][0]==1
     tap('[data-attack]');wait()
     assert state()['round']==2 and state()['sp']==3
@@ -61,13 +70,32 @@ with sync_playwright() as p:
     assert state()['sp']==6
     step();assert state()['set'][1]['id']=='wind'
     a.reload();assert state()['set'][0]['id']=='dawn' and state()['queue'][0]==1
-    tap('#go');a.locator('#reveal:not([hidden])').wait_for()
+    tap('[data-attack]');a.locator('#reveal:not([hidden])').wait_for()
     assert a.locator('#reveal .tile').count()==2
     snap('reveal-both');wait()
     assert state()['round']==4 and state()['set']==[None,None] and state()['sp']==11
     assert state()['grave']==[['dawn'],['wind']]
     tap('#note');assert '敵方' in a.locator('#content').inner_text()
     tap('#close')
+    sample(12)
+    tap('[data-card=mech]')
+    assert '英雄開場' in a.locator('.book').inner_text() and '登場被動' not in a.locator('.book').inner_text()
+    snap('hero');do('summon','mech,1')
+    step()
+    if state()['queue']: tap('[data-attack]');wait()
+    assert state()['round']==2 and state()['units'][0]['opened']==2
+    tap('[data-card=owl]');do('summon','owl,8')
+    step()
+    assert '剩餘 2 人自動普攻' in a.locator('#go').inner_text()
+    a.set_viewport_size({'width':320,'height':640})
+    snap('auto');check()
+    step()
+    assert state()['round']==3 and not state()['queue']
+    tap('#log')
+    assert a.locator('.record',has_text='鋼鐵衛兵・開場').count()==2
+    assert a.locator('.record',has_text='時輪機鴞・開場').count()==1
+    tap('#close')
+    a.set_viewport_size({'width':360,'height':780})
     sample(7)
     tap('[data-card=sprite]');do('fund');do('summon','sprite,1')
     assert state()['sp']==1 and state()['levels']['beast']==2

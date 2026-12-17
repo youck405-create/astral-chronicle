@@ -387,3 +387,17 @@ header,.title,.line{height:auto;min-height:0}
 #reveal .tile b,#reveal .tile i{font-size:15px;text-align:center}
 @keyframes flip{from{transform:perspective(550px) rotateY(87deg) scale(.68)}to{transform:perspective(550px) rotateY(0) scale(1)}}
 @media(min-width:650px){#hand .summon{flex-basis:18%}}
+/* Show the batch action only when it saves a decision. */
+.actions button[hidden]{display:none}
+#inspect{padding-inline:12px;color:#d3eaff;font-size:14px}
+#inspect:has(~ #go[hidden]){flex:1}
+.book .eligible,.position.matched small{color:#83ecd6}
+.book .inactive{color:#ffb897}
+.position.matched:enabled:not(.far){background:#103b42;border-color:#62ccb9}
+.position small{display:block;font-size:11px}
+.position.far.matched small{color:#ffbe9f}
+@media(max-width:365px){
+ #inspect{padding-inline:8px;font-size:13px}
+ #go{letter-spacing:.02em;gap:4px}
+ .commands .primary{font-size:13px;letter-spacing:.02em}
+}

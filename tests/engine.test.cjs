@@ -17,9 +17,12 @@ test('13 loadouts all have 15+5, and complete skill and portrait data',()=>{
     assert.equal(s.deck.length,15);assert.equal(s.support[0].length,5);
     assert.equal(s.pending.length+enemy(s).length,15);
   }
-  assert.equal(G.heroes.length,36);assert.equal(Object.keys(G.magic).length,10);
-  for(const id of G.heroes){
-    const c=G.cards[id];assert.ok(G.actions[c.active]&&G.openings[c.open]&&G.reactions[c.react]&&c.skill&&c.text);
+  assert.equal(G.unitIds.length,36);assert.equal(Object.keys(G.magic).length,10);
+  for(const id of G.unitIds){
+    const c=G.cards[id];
+    assert.equal(!!c.open,c.faction==='free');
+    assert.ok(c.open?G.openings[c.open]&&!c.entry:G.entries[c.entry]);
+    assert.ok(G.actions[c.active]&&G.reactions[c.react]&&c.skill&&c.text);
   }
   assert.equal(new Set(Object.values(G.cards).map(c=>c.art)).size,52);
   assert.throws(()=>G.start(0,['knight']));
@@ -72,7 +75,7 @@ test('both SET cards reveal together and simultaneous heal plus damage is applie
   assert.equal(enemy(t)[0].hp,6);assert.deepEqual(t.grave,[['meteor'],['dawn']]);
 });
 test('spell remains set until last actor, invalid target fizzles, no automatic retargeting',()=>{
-  const s=battle('mage','meteor');const u=G.deploy(s,'mage',0);s.played=null;
+  const s=battle('mage','meteor');const u=G.deploy(s,'mage',4);s.played=null;
   const v=foe(s,'slime',0,2);foe(s,'slime',1);
   assert.equal(G.setSpell(s,'meteor',888),false);G.setSpell(s,'meteor',v.uid);
   const t=G.advance(s).state;
@@ -139,7 +142,7 @@ test('unaffiliated heroes have no level requirement or revival, same-name limit 
   }
 });
 test('dual requires both influences',()=>{
-  for(const id of G.heroes.filter(id=>G.cards[id].faction==='dual')){
+  for(const id of G.unitIds.filter(id=>G.cards[id].faction==='dual')){
     const s=setup(id);const c=G.cards[id];
     for(const k of c.colors){s.levels[k]=c.need[k]-1;assert.equal(G.deploy(s,id,0),false);s.levels[k]++;}
     s.sp=c.cost-1;assert.equal(G.deploy(s,id,0),false);s.sp++;assert.ok(G.deploy(s,id,0));
@@ -211,4 +214,86 @@ test('13 decks can complete 5 stages, no duplicate slots or negative resources',
     }
     assert.ok(s.result,p.name+' '+i);
   }
+});
+test('only four heroes open on every transition, before the next action, with no stacking',()=>{
+  assert.deepEqual(G.heroes,['owl','mech','gun','whale']);
+  let s=battle(...G.heroes,'knight');s.sp=13;s.support[1]=G.presets[0].support.slice();
+  const deploy=(id,cell)=>{s.played=null;return G.deploy(s,id,cell);};
+  const owl=deploy('owl',6),mech=deploy('mech',0),gun=deploy('gun',7);
+  mech.hp=10;
+  deploy('whale',3);deploy('knight',1);
+  assert.equal(mech.hp,10);
+  assert.equal(G.speed(s,owl),8);assert.equal(G.attack(s,gun),20);assert.equal(G.defense(s,mech),2);
+  for(let i=1;i<=3;i++){
+    const r=G.resolve(JSON.parse(JSON.stringify(s)));
+    s=r.state;
+    assert.deepEqual(r.events.filter(e=>e.opening).map(e=>e.trigger),[1,2,3,4]);
+    assert.equal(G.at(s,0,0).hp,10+i*4);
+    assert.equal(G.speed(s,G.at(s,0,6)),10);
+    assert.equal(G.defense(s,G.at(s,0,0)),4);
+    assert.equal(G.attack(s,G.at(s,0,7)),23);
+    assert.equal(G.at(s,0,1).opened,undefined);
+    assert.equal(G.defense(s,G.at(s,0,1)),3);
+  }
+});
+test('SET resolves before opening, and heroes killed by SET never open',()=>{
+  const s=battle('whale','knight');
+  const whale=G.deploy(s,'whale',3);s.played=null;
+  const ally=G.deploy(s,'knight',0);
+  whale.hp=2;ally.hp=12;s.pending=['meteor'];
+  const r=G.resolve(s);
+  assert.ok(r.events.some(e=>e.shown));
+  assert.ok(!r.events.some(e=>e.opening));assert.equal(G.at(r.state,0,0).hp,12);
+  assert.deepEqual(r.state.grave[0],['whale']);
+});
+test('entry heal and summons happen once, even after moving, reload, and revival',()=>{
+  let s=battle('knight','oracle','oracle');
+  const k=G.deploy(s,'knight',0);k.hp=10;s.played=null;
+  const u=G.deploy(s,'oracle',1);
+  assert.equal(k.hp,14);G.move(s,u.uid,8);assert.equal(k.hp,14);
+  s=round(JSON.parse(JSON.stringify(s)));assert.equal(G.at(s,0,0).hp,14);
+  s.units=s.units.filter(v=>v.uid!==u.uid);
+  s.closed.push({...u,round:1});assert.ok(G.revive(s,u.uid));
+  assert.equal(G.at(s,0,0).hp,14);
+  s=battle('raider');G.deploy(s,'raider',4);
+  assert.equal(friend(s).length,3);
+  assert.equal(G.attack(s,G.at(s,0,1)),G.cards.sprite.atk+4);
+  assert.equal(friend(round(round(s))).length,3);
+});
+test('formation changes recalculate self and allied effects, including after revival',()=>{
+  const s=battle('marshal','knight','marshal');
+  const m=G.deploy(s,'marshal',1);s.played=null;
+  const k=G.deploy(s,'knight',0);
+  assert.equal(G.defense(s,k),7);
+  G.move(s,m.uid,6);assert.equal(G.defense(s,k),5);
+  G.move(s,m.uid,2);assert.equal(G.defense(s,k),7);
+  s.units=s.units.filter(v=>v.uid!==m.uid);
+  s.closed.push({...m,round:1});s.round=2;
+  assert.equal(G.defense(s,k),3);
+  const v=G.revive(s,m.uid);
+  assert.equal(G.defense(s,k),5);assert.equal(G.defense(s,v),3);
+  G.move(s,k.uid,5);assert.equal(G.defense(s,k),0);
+});
+test('oracle gains 1 SP on even-round normal attacks only in the rear row',()=>{
+  const s=battle('oracle');s.round=2;
+  const u=G.deploy(s,'oracle',8);foe(s);
+  assert.equal(round(s).sp,s.sp+3);
+  G.move(s,u.uid,3);assert.equal(round(s).sp,s.sp+2);
+  G.move(s,u.uid,7);assert.equal(round(s).sp,s.sp+3);
+  s.round=3;assert.equal(round(s).sp,s.sp+2);
+});
+test('remaining actions include current unit and exclude stopped, defeated and previous units',()=>{
+  const s=battle('oracle','knight','mage');
+  const a=G.deploy(s,'oracle',6);s.played=null;
+  const b=G.deploy(s,'knight',0);s.played=null;
+  const c=G.deploy(s,'mage',4);c.stop=s.round;
+  const v=foe(s,'king');
+  s.queue=[a.uid,v.uid,999,b.uid,c.uid];
+  assert.deepEqual(G.remaining(s),[a,b]);
+  const t=G.advance(s,{type:'attack',uid:a.uid}).state;
+  assert.deepEqual(G.remaining(t).map(u=>u.uid),[b.uid]);
+  const r=G.resolve(s);
+  assert.equal(r.state.round,2);assert.equal(r.state.queue,null);
+  assert.deepEqual(r.events.filter(e=>e.actor&&!e.label.includes('停動')).map(e=>e.actor),[a.uid,v.uid,b.uid]);
+  assert.ok(G.advance(r.state).state.queue);
 });
