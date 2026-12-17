@@ -32,6 +32,12 @@ with sync_playwright() as p:
     def check():
         assert not errors,errors
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight')
+    def enter():
+        if a.locator('#begin').is_disabled(): tap('#splash')
+        tap('#begin')
+        tap('#depart')
+        assert a.locator('main').is_visible()
+    enter()
     for w,h in [(320,640),(393,852),(412,915),(1280,860),(360,684),(360,780)]:
         a.set_viewport_size({'width':w,'height':h})
         check()
@@ -53,7 +59,7 @@ with sync_playwright() as p:
     assert not a.locator('[data-do=summon]').count()
     do('fund');do('summon','oracle,1')
     assert state()['levels']['holy']==2 and state()['sp']==1
-    a.reload();assert state()['played']=='oracle'
+    a.reload();enter();assert state()['played']=='oracle'
     tap('#ally .unit')
     assert '登場被動' in a.locator('.book').inner_text() and '英雄開場' not in a.locator('.book').inner_text()
     assert '後排限定 ・ 未生效' in a.locator('.book').inner_text()
@@ -75,7 +81,7 @@ with sync_playwright() as p:
     tap('#setZone');do('play','dawn');do('cast','dawn');snap('prepared')
     assert state()['sp']==6
     step();assert state()['set'][1]['id']=='wind'
-    a.reload();assert state()['set'][0]['id']=='dawn' and state()['queue'][0]==1
+    a.reload();enter();assert state()['set'][0]['id']=='dawn' and state()['queue'][0]==1
     tap('[data-attack]');a.locator('#reveal:not([hidden])').wait_for()
     assert a.locator('#reveal .tile').count()==2
     snap('reveal-both');wait()
@@ -117,7 +123,7 @@ with sync_playwright() as p:
       const front=G.deploy(s,'owl',1);front.hp=5;
       s.queue=[rear.uid,front.uid];data.state=s;data.history=[];localStorage.setItem(key,JSON.stringify(data));
     }''')
-    a.reload()
+    a.reload();enter()
     assert a.locator('#go').is_hidden() and a.locator('[data-do=direct]').is_enabled()
     snap('direct');do('direct');wait()
     assert state()['lp'][1]==5 and state()['sp']==0
@@ -132,14 +138,14 @@ with sync_playwright() as p:
     tap('#map');assert a.locator('[data-do=stage]:disabled').count()==4
     tap('#close')
     a.evaluate('navigator.serviceWorker.ready.then(()=>true)')
-    ctx.set_offline(True);a.reload()
+    ctx.set_offline(True);a.reload();enter()
     assert a.locator('#ally .unit').count()==1
     assert a.evaluate('caches.match(new URL("assets/legends.webp",location.href)).then(r=>!!r)')
     ctx.set_offline(False)
     print('Mobile controls, deck editor, skills, simultaneous reveal and offline checks OK',flush=True)
     a.evaluate("""localStorage.removeItem('astral.campaign.v4');
         localStorage.setItem('astral.campaign.v3',JSON.stringify({profile:{deck:['knight','mage','cleric','sprite'],best:{0:8},rate:3},state:{round:3,stage:1}}))""")
-    a.reload()
+    a.reload();enter()
     assert len(state()['deck'])==15 and state()['stage']==1 and state()['round']==1 and read()['profile']['best']['0']==8
     tap('#map');do('stage',0);do('start',0)
     sample(0)

@@ -8,14 +8,44 @@
   <title>星界編年史｜Astral Chronicle</title>
   <link rel="icon" href="sigil.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=042">
-  <link rel="preload" href="assets/cards.webp" as="image">
+  <link rel="stylesheet" href="style.css?v=050">
+  <link rel="stylesheet" href="harbor.css?v=050">
+  <link rel="preload" href="assets/gate.webp" as="image">
+  <link rel="preload" href="assets/port.webp" as="image">
+  <link rel="preload" href="assets/knight.webp" as="image">
 </head>
-<body>
+<body data-screen="title">
+  <div id="haven" class="loading">
+    <div class="view" aria-hidden="true"><div class="havenArt"></div><div class="cityArt"></div><div class="heroArt"></div></div>
+    <canvas id="flight" aria-hidden="true"></canvas>
+    <section id="splash" aria-label="星界編年史">
+      <div class="wordmark"><div class="seal"><img src="sigil.svg" alt=""></div>
+        <h1>星界編年史</h1><p>ASTRAL CHRONICLE</p>
+      </div>
+      <button id="begin" disabled><span>開始遊戲</span></button>
+    </section>
+    <section id="harbor" aria-label="星港大廳" hidden>
+      <div class="crewbar">
+        <button id="passport" aria-label="旅人資料"></button>
+        <button id="jukebox" aria-label="音樂與音效"></button>
+        <button id="replay" aria-label="重播開場"></button>
+      </div>
+      <div class="portBody">
+        <div class="pierName"><small>ASTRAL HARBOR</small><h2>星海空港</h2></div>
+        <button id="atlas"></button>
+        <div class="departure">
+          <div id="boarding"></div>
+          <div class="boardActions"><button id="depart"></button><button id="guide"></button></div>
+        </div>
+        <nav id="concourse" aria-label="星港設施"></nav>
+      </div>
+    </section>
+  </div>
+
   <div class="sky"></div>
-  <main>
+  <main hidden>
     <header>
-      <img src="sigil.svg" alt="" width="40" height="40">
+      <button id="home" aria-label="返回星港">星港</button>
       <div class="brand"><h1>星界編年史</h1><small>ASTRAL CHRONICLE</small></div>
       <button id="rate" aria-label="切換戰鬥速度">1×</button>
       <button id="sound" aria-label="開關音效"></button>
@@ -57,7 +87,8 @@
     </div>
   </dialog>
   <noscript>請啟用 JavaScript 來遊玩星界編年史。</noscript>
-  <script src="engine.js?v=042"></script>
-  <script src="game.js?v=042"></script>
+  <script src="engine.js?v=050"></script>
+  <script src="voyage.js?v=050"></script>
+  <script src="game.js?v=050"></script>
 </body>
 </html>

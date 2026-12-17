@@ -35,9 +35,144 @@
   const pad=n=>String(n).padStart(2,'0');
   const key='astral.campaign.v4';
   const first=G.presets[0];
-  let profile={deck:first.deck.slice(),support:first.support.slice(),best:{},rate:1,sound:false};
+  let profile={deck:first.deck.slice(),support:first.support.slice(),best:{},rate:1,sound:true,music:true,avatar:'oracle',owned:['oracle','knight'],credits:0,wins:0,games:0,guild:'',claim:''};
   let state=G.start(),history=[],logs=[],tab='holy',draft,backup,focusSlot,chosen=-1;
-  let busy=false,persistent=true,audio,modal='',saved=false,migrated=false;
+  let busy=false,persistent=true,modal='',saved=false,migrated=false;
+  const scenery=window.Voyage;
+  const main=document.querySelector('main');
+  let screen='title',excursion=null,atlasGroup='holy';
+  const badges=['oracle','knight','sprite','frost','reaper','aurora','duchess','titan','whale','cavalier','doll','phoenix'];
+  const portLinks=[
+    ['arena','競技場','go'],['file','組牌','deck'],['league','大會','cup'],['shop','商店','bag'],
+    ['supply','補給','gift'],['talk','交談','chat'],['guild','公會','guild']
+  ];
+  Object.assign(paths,{
+    replay:'M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7M10 8l6 4-6 4z',
+    ship:'M12 2v17M10 4 3 15l7-1zM14 6l6 8-6-1zM2 17h20l-4 4H6z',
+    cup:'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10M10 8h4M12 6v4',
+    bag:'M4 8h16l2 13H2zM8 10V6a4 4 0 0 1 8 0v4M12 12l2 3-2 3-2-3z',
+    gift:'M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C-1 8 7-5 12 8c13 0 5-13 0 0',
+    chat:'M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3M7 9h10M7 13h6',
+    guild:'M12 2 3 5v7q1 6 9 10 8-4 9-10V5zM12 6l1.6 4L17 11l-3.4 1.4L12 17l-1.6-4.6L7 11l3.4-1z'
+  });
+  function mix(){scenery.set(screen,profile.music,profile.sound);}
+  function play(note=520){scenery.sound(note);}
+  function audioPanel(){
+    show('audio','音樂與音效',['music','sound'].map(k=>button(icon(profile[k]?'sound':'mute')+'<span>'+(k==='music'?'背景音樂':'操作與戰鬥音效')+'</span><b>'+(profile[k]?'開啟':'關閉')+'</b>','audio',k,false,'item')).join(''));
+  }
+  function navigate(where){
+    screen=where;document.body.dataset.screen=where;
+    main.hidden=where!=='battle';
+    $('haven').hidden=where==='battle';
+    $('harbor').hidden=where!=='port';
+    $('splash').hidden=where!=='title';
+    scenery.scene(where==='title'?'intro':where);
+    if(where!=='title'||navigator.userActivation?.hasBeenActive)mix();
+  }
+  const underway=()=>!!(state.round>1||state.played||history.length||state.queue);
+  const destination=()=>state.result==='win'&&state.stage<G.stages.length-1?state.stage+1:state.stage;
+  function refreshPort(){
+    const i=destination(),j=Object.keys(profile.best).length;
+    const win=profile.games?Math.round(profile.wins*100/profile.games)+'%':'—';
+    $('passport').innerHTML='<span class="portraitCoin">'+art(profile.avatar)+'</span><span><b>星界旅人</b><em>Lv. '+(j+1)+'</em><small>航程 '+j+' / 5　勝率 '+win+'</small></span>';
+    $('jukebox').innerHTML=icon(profile.music||profile.sound?'sound':'mute');
+    $('replay').innerHTML=icon('replay');
+    $('atlas').innerHTML=icon('log')+'<span>卡牌圖鑑</span>';
+    $('boarding').innerHTML='<div><small>單人航線　/　'+pad(i+1)+'　'+(!state.result&&underway()?'第 '+state.round+' 回合':'待啟航')+'</small><strong>'+G.stages[i].name+'</strong></div>'+
+      '<div class="route">'+G.stages.map((_,k)=>'<i class="'+(k===i?'here':profile.best[k]?'done':'')+'"></i>').join('')+icon('map')+'</div>';
+    $('depart').innerHTML=icon('ship')+(!state.result&&underway()?'繼續旅程':'單人出航');
+    $('guide').innerHTML=icon('help')+'新手教學';
+    $('concourse').innerHTML=portLinks.map(([id,label,path])=>'<button data-port="'+id+'"><span>'+icon(path)+'</span>'+label+'</button>').join('');
+  }
+  function port(){
+    if(busy)return;
+    hide();
+    if(excursion){
+      ({state,logs,history}=excursion.campaign);
+      excursion=null;
+    }
+    save();refreshPort();navigate('port');
+  }
+  function embark(){
+    hide();navigate('battle');render();play('gate');
+    if(state.result)result();
+  }
+  function trip(type,i){
+    if(!excursion)excursion={type,campaign:{state,logs,history}};
+    start(i);
+  }
+  function recordFinish(){
+    if(!state.result||state.counted)return;
+    state.counted=true;
+    profile.games++;
+    if(state.result==='win'){
+      profile.wins++;
+      profile.credits+=2;
+      if(!excursion)profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
+    }
+  }
+  function tripResult(){
+    const won=state.result==='win',league=excursion.type==='league',more=league&&won&&state.stage<2;
+    show('result',league?'星港盃 ・ 第 '+(state.stage+1)+' 戰':'競技場','<p class="desc">'+(won?(league&&!more?'星港盃冠軍':'挑戰成功')+' ・ 星幣 +2':'挑戰失敗')+'</p><div class="row">'+button('返回星港','port','',false,'secondary')+
+      button(more?'下一戰':'重新挑戰','trip',excursion.type+','+(more?state.stage+1:league?0:state.stage))+'</div>');
+  }
+  function traveler(){
+    show('passport','旅人資料','<p>星界旅人　'+(profile.guild?G.groups[profile.guild][0]:'尚未加入公會')+'</p><p class="desc">星幣 '+profile.credits+'　戰績 '+profile.wins+' 勝 '+(profile.games-profile.wins)+' 敗</p>'+
+      '<p class="sub">每首次通過一條航線升一級。勝率統計本版起完成的對戰。</p><div class="grid5">'+profile.owned.map(id=>button(art(id)+'<b>'+G.cards[id].name+'</b>','avatar',id,false,'tile '+faction(id)+(profile.avatar===id?' equipped':''))).join('')+'</div><div class="row">'+button('更換頭像 ・ 前往商店','portLink','shop')+'</div>');
+  }
+  function shop(){
+    show('shop','星港商店　✦ '+profile.credits,'<p class="sub">旅人頭像只改變外觀。每場勝利獲得 2 星幣。</p>'+
+      badges.map(id=>{
+        const owned=profile.owned.includes(id),current=profile.avatar===id;
+        return button(mini(id)+'<span>'+G.cards[id].name+'</span><b>'+(current?'使用中':owned?'換上':'兌換 2 星幣')+'</b>','avatar',id,current||(!owned&&profile.credits<2),'item');
+      }).join(''));
+  }
+  const dateKey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
+  const chats=[
+    ['哪裡能看到卡牌能力？','去碼頭右邊翻開卡牌圖鑑。戰鬥時也可以點四色影響力列，再點想看的卡。'],
+    ['初次出航該帶誰？','天翼司令放後排，偶數回合普攻能回復 SP。第二位可以派聖壁軍團長守前排。'],
+    ['星門後面有什麼？','穿過暮色林道就能看見碎星迴廊。旅人都說，月蝕要塞深處有一把通往王座的星鑰。']
+  ];
+  function talk(i){
+    show('talk','碼頭交談','<div class="item">'+mini('oracle')+'<span><b>天翼司令</b><span class="sub">'+(chats[i]?.[1]||'登船前還有一點時間。想問我什麼？')+'</span></span></div>'+chats.map(([q],k)=>button(q,'talk',k,false,'item')).join(''));
+  }
+  function portLink(id){
+    switch(id){
+      case 'file':editDeck();break;
+      case 'arena':show('arena','競技場','<p>選一支電腦隊伍進行單場練習。離開練習後會保留原本的單人航程。</p>'+
+        G.stages.map((st,i)=>button(mini(st.start[1])+'<span>'+st.name+'</span>'+icon('go'),'trip','arena,'+i,false,'item')).join(''));break;
+      case 'league':show('league','星港盃','<p>使用目前的牌組連勝三支電腦隊伍。每場重新補滿 LP，落敗或離開即結束本次大會。單人航程會保留。</p><p class="desc">星門試煉　→　暮色林道　→　碎星迴廊</p><div class="row">'+button('參加大會','trip','league,0')+'</div>');break;
+      case 'shop':shop();break;
+      case 'supply':show('supply','每日補給','<p>每天可免費領取 2 星幣，在商店兌換旅人頭像。</p><div class="row">'+button(profile.claim===dateKey()?'今日已領取':'領取 2 星幣','claim','',profile.claim===dateKey())+'</div>');break;
+      case 'talk':talk();break;
+      case 'guild':show('guild','旅人公會','<p class="sub">選擇旅人資料中的公會歸屬。可隨時更換，不影響牌組。</p>'+G.colors.map(k=>button(crest(G.unitIds.find(id=>G.cards[id].faction===k))+'<span><b>'+G.groups[k][0]+'</b><span class="sub">'+G.groups[k][2]+'</span></span>'+(profile.guild===k?'已加入':'加入'),'guild',k,profile.guild===k,'item')).join(''));break;
+    }
+  }
+  function guide(step=0,wrong=false){
+    const lessons=[
+      ['部署','天翼司令需要光 2 與 2 SP。現在光 0，第一次召喚共要花多少 SP？',['2 SP','4 SP'],1,'提升兩級光要 2 SP，召喚另付 2 SP。'],
+      ['站位','哪個位置可以發動天翼司令的「聖光供給」？',['後排 7～9','前排 1～3'],0,'後排才符合站位。偶數回合普攻時可回復 1 SP。'],
+      ['直攻','對手只剩蓋牌，你的後排單位射程 1，還有 1 SP。可以直攻嗎？',['可以','不可以'],0,'直攻無視距離。花 1 SP 就能扣對方 1 LP。']
+    ];
+    if(step===3)return show('lesson','準備出航','<p>你已經掌握部署、站位與直攻。輪到單位時，也可以移動或休息來取代攻擊。</p><div class="row">'+button('戰鬥指南','manual','',false,'secondary')+button('返回星港','port')+'</div>');
+    const [name,q,answers,correct,hint]=lessons[step];
+    show('lesson','教學 '+(step+1)+' / 3　'+name,'<div class="item">'+mini('oracle')+'<span>'+q+'</span></div>'+
+      (wrong?'<p class="bill">'+hint+'</p>':'')+'<div class="row">'+answers.map((a,i)=>button(a,'lesson',i===correct?step+1:-(step+1),false,'secondary')).join('')+'</div>');
+  }
+  $('passport').onclick=traveler;
+  $('jukebox').onclick=audioPanel;
+  $('replay').onclick=()=>navigate('title');
+  $('begin').onclick=()=>{port();play('gate');};
+  $('home').onclick=()=>{if(!busy)excursion?show('leave','離開挑戰','<p>本次挑戰進度將結束。原本的單人航程不受影響。</p><div class="row">'+button('繼續挑戰','cancel','',false,'secondary')+button('返回星港','port')+'</div>'):port();};
+  $('atlas').onclick=()=>atlas();
+  $('boarding').onclick=openMap;
+  $('depart').onclick=()=>state.result?start(destination()):embark();
+  $('guide').onclick=()=>guide();
+  $('concourse').onclick=e=>{const link=e.target.closest('[data-port]');if(link)portLink(link.dataset.port);};
+  document.addEventListener('click',e=>{
+    if(screen==='title'&&!e.target.closest('#begin'))mix();
+    if(e.target.closest('button:not(:disabled)'))play('tap');
+  },true);
   function valid(s){
     return s&&G.stages[s.stage]&&Number.isInteger(s.stage)&&Number.isSafeInteger(s.round)&&s.round>=1&&
       G.colors.every(k=>Number.isInteger(s.levels?.[k])&&s.levels[k]>=0&&s.levels[k]<=5)&&
@@ -61,7 +196,12 @@
     const data=JSON.parse(localStorage.getItem(key)||localStorage.getItem('astral.campaign.v3')||localStorage.getItem('astral.campaign.v2'));
     if(data?.profile){
       const p=data.profile;
-      profile.sound=p.sound===true;
+      if(typeof p.music==='boolean'){profile.music=p.music;profile.sound=p.sound===true;}
+      if(Array.isArray(p.owned))profile.owned=[...new Set([...profile.owned,...p.owned.filter(id=>badges.includes(id))])];
+      if(profile.owned.includes(p.avatar))profile.avatar=p.avatar;
+      if(G.colors.includes(p.guild))profile.guild=p.guild;
+      for(const k of ['wins','games','credits'])if(Number.isSafeInteger(p[k])&&p[k]>=0)profile[k]=p[k];
+      if(typeof p.claim==='string')profile.claim=p.claim;
       if([1,2,3].includes(p.rate))profile.rate=p.rate;
       G.stages.forEach((_,i)=>{const r=p.best?.[i];if(Number.isSafeInteger(r)&&r>0)profile.best[i]=r;});
       if(G.validDeck(p.deck)&&G.validSupport(p.support)&&valid(data.state)){
@@ -79,29 +219,14 @@
     }
   }catch{/* Keep a playable default if storage is unavailable. */}
   function save() {
-    try { localStorage.setItem(key,JSON.stringify({profile,state,logs,history})); }
+    try { localStorage.setItem(key,JSON.stringify({profile,...(excursion?.campaign||{state,logs,history})})); }
     catch { persistent=false; }
-  }
-  function play(note=520) {
-    if(!profile.sound || !window.AudioContext) return;
-    try {
-      audio??=new AudioContext();
-      if(audio.state==='suspended') audio.resume().catch(()=>{});
-      const osc=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime;
-      osc.type=note<230?'triangle':'sine';
-      osc.frequency.setValueAtTime(note,t);
-      osc.frequency.exponentialRampToValueAtTime(note*(note<230?.4:1.5),t+.14);
-      gain.gain.setValueAtTime(.065,t);
-      gain.gain.exponentialRampToValueAtTime(.0001,t+.25);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(); osc.stop(t+.26);
-    } catch { /* Sound is optional. */ }
   }
   function record(text,round=state.round){logs.push({round,text});}
   function configure(){
     $('rate').textContent=profile.rate+'×';
-    $('sound').innerHTML=icon(profile.sound?'sound':'mute');
-    $('sound').setAttribute('aria-pressed',profile.sound);
+    $('sound').innerHTML=icon(profile.sound||profile.music?'sound':'mute');
+    $('sound').setAttribute('aria-label','音樂與音效');
   }
   function unit(s,u) {
     const c=G.info(u), pos=u.cell+1, tier=c.colors?.includes('beast')?G.fireRank(s,u):0,rank=u.stop>=s.round?'停 '+(u.stop-s.round+1):u.token?'衍生':tier?'↑'+tier:'';
@@ -194,6 +319,7 @@
     const s=state,stage=G.stages[s.stage],turn=s.queue&&G.order(s)[0];
     document.body.classList.toggle('boss',s.stage===4);
     $('stage').textContent='星界爭霸 ・ '+pad(s.stage+1)+' / 05';
+    if(excursion)$('stage').textContent=excursion.type==='arena'?'星港競技場':'星港盃 ・ '+(state.stage+1)+' / 3';
     $('chapter').textContent=stage.name;
     $('warning').classList.toggle('danger',G.eclipse(s));
     $('warning').textContent=s.result?'戰鬥結束':G.eclipse(s)?'日蝕・全體攻擊':G.colors.map(k=>colorName(k)+s.enemyLevels[k]).join(' ');
@@ -221,12 +347,13 @@
     $('go').innerHTML=icon('go')+(busy?'交戰中…':s.result?'查看戰果':turn?'剩餘 '+count+' 人自動普攻':s.played?'開始行動':'略過出牌');
     $('go').disabled=busy;
     $('undo').disabled=busy||!history.length||!!s.result||!!s.queue;
-    for(const id of ['map','reset','deck','help','log','note'])$(id).disabled=busy;
+    for(const id of ['home','map','reset','deck','help','log','note'])$(id).disabled=busy;
+    if(excursion)$('deck').disabled=$('map').disabled=true;
     for(const id of ['enemy','ally','hand','order'])$(id).inert=busy;
     cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+(direct?' ・ 直攻無視距離':' ・ 選擇行動'):s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 等待行動'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
   }
   function show(kind,title,html) {
-    modal=kind;
+    modal=kind;$('panel').dataset.page=kind;
     $('heading').textContent=title;
     $('content').innerHTML=html;
     if(!$('panel').open) $('panel').showModal();
@@ -252,21 +379,61 @@
     }).join('')+'</div>';
   }
   function needText(c) {
-    
     return c.colors.map(k=>G.factions[k][1]+' '+c.need[k]).join(' ＋ ')||'不限等級';
   }
   const colorName=k=>G.factions[k][1];
   const gapText=q=>q.gaps.map(([k,n])=>colorName(k)+' +'+n).join('、');
   function canRaise(k){return state.sp>0&&state.levels[k]<5&&!state.result;}
+  function face(c,u){
+    const group=G.groups[c.faction],level=c.cost||c.level;
+    const kind=c.spell?'魔法':u?.token?'衍生物':c.open?'英雄':!c.cost?'魔物':'單位';
+    const stats=c.spell?[]:[
+      ['HP','生命',u?u.hp+'/'+c.hp:c.hp],['LP','支援','—'],['AT','攻擊',u?G.attack(state,u):c.atk],
+      ['DF','防禦',u?G.defense(state,u):c.armor],['AGI','速度',u?G.speed(state,u):c.speed],['RNG','射程',c.range]
+    ];
+    return '<div class="identity '+faction(c.id)+'"><div class="illustration">'+art(c.id)+'<b>Lv. '+level+'</b></div>'+
+      '<div class="facts"><div>'+crest(c.id)+' '+(group?group[0]:'星門魔物')+'</div><h3>'+c.name+'</h3>'+
+      '<p>'+kind+'　'+(c.cost?c.cost+' SP':'Lv. '+level)+'</p>'+
+      (c.cost?'<p class="req">'+needText(c)+'</p>':'')+
+      (c.spell?'<p class="req">SET ・ 換回合開牌</p>':'<div class="numbers">'+stats.map(([tag,label,val])=>'<div><span>'+tag+' '+label+'</span><b>'+val+'</b></div>').join('')+'</div>')+'</div></div>';
+  }
+  function summary(c){
+    if(c.spell)return '<span class="sub"><b>魔法</b>　'+c.text+'</span>';
+    const [name,cost]=G.actions[c.active];
+    return '<span class="sub"><b>'+traitType(c)+' ・ '+c.skill+'</b>　'+c.text+'</span>'+
+      '<span class="sub">'+(c.open?'開場 '+G.openings[c.open][0]:'登場 '+G.entries[c.entry][0])+'　／　主動 '+name+' '+cost+' SP</span>';
+  }
+  let returnOffset=0;
+  function peek(id,origin){
+    returnOffset=$('panel').scrollTop;
+    const c=G.cards[id];
+    const label=origin==='levels'?'影響力':origin==='atlas'?'圖鑑':'換牌';
+    const back='<div class="row">'+button('返回'+label,'backList',origin,false,'secondary')+'</div>';
+    if(c.spell)spellInfo(id,origin,back);
+    else cardInfo(id,null,origin,back);
+  }
+  function atlas(){
+    const tabs=Object.entries(G.groups).map(([k,g])=>button(g[0],'browse',k,false,'faction '+k+(k===atlasGroup?' active':''))).join('');
+    show('atlas','卡牌圖鑑','<div class="tabs">'+tabs+'</div><p class="sub">'+G.groups[atlasGroup][2]+'</p>'+
+      G.pool.filter(id=>faction(id)===atlasGroup).map(id=>{
+        const c=G.cards[id];
+        return button(mini(id)+'<span><b>'+c.name+'</b>　Lv. '+c.cost+' ・ '+needText(c)+summary(c)+'</span>','peek','atlas,'+id,false,'item scan '+faction(id));
+      }).join('')+'<div class="row">'+button('支援卡圖鑑','souls','',false,'secondary')+'</div>');
+  }
+  function souls(){
+    show('souls','支援卡圖鑑','<p class="desc">基礎 1 LP，加上 5 張支援卡各 1 LP，共 6 LP。每失去 1 LP，依序發動下一張支援。</p>'+
+      Object.values(G.supports).map(([name,text,id])=>'<div class="item">'+mini(id)+'<span><b>'+name+'　LP 1</b><span class="sub">支援技　'+text+'</span></span></div>').join('')+'<div class="row">'+button('返回圖鑑','backList','atlas',false,'secondary')+'</div>');
+  }
   function influence(){
     const buttons=G.colors.map(k=>button('<b>'+G.factions[k][0]+'</b><span>'+colorName(k)+' '+state.levels[k]+'　'+(state.levels[k]===5?'已滿':'＋')+'</span>','raise',k,!canRaise(k),'level '+k)).join('');
     const cards=[...new Set(state.deck)].map(id=>{
       const c=G.cards[id],q=G.quote(state,id);
-      return '<div class="item '+c.faction+'">'+mini(id)+'<span><b>'+c.name+'</b>・'+needText(c)+'<span class="sub">'+(q.ready?'已達標':'尚缺 '+gapText(q))+'</span></span><strong>'+q.cost+' SP</strong></div>';
+      return button(mini(id)+'<span><b>'+c.name+'</b> ・ '+needText(c)+
+        '<span class="sub">'+(q.fee?'尚缺 '+gapText(q):'已達標')+'</span>'+summary(c)+'</span><strong>'+q.cost+' SP</strong>','peek','levels,'+id,false,'item scan '+faction(id));
     }).join('');
     show('levels','陣營影響力','<p>每級 1 SP，每色最高 5 級。影響力維持到本關結束。</p>'+
       '<div class="lineup"><b>可用 '+state.sp+' SP</b><b>總等級 '+G.total(state)+'</b></div><div class="levels">'+buttons+'</div>'+
-      '<p class="desc">下列總費用包含所缺的影響力和卡片本身的 SP。</p>'+cards+
+      '<p class="desc">總費用已含影響力。點卡片查看完整能力。</p>'+cards+
       '<div class="row">'+button('返回棋盤','cancel')+'</div>');
   }
   function traitType(c){
@@ -310,14 +477,11 @@
     show('aim',name+'　'+cost+' SP','<p>'+description+'　點選目標後消耗 SP，立即使用主動技。</p>'+
       targets.map(v=>button(mini(v.id)+'<span><b>敵方 '+(v.cell+1)+' 格　'+G.info(v).name+'</b><span class="sub">HP '+v.hp+' ／ '+G.info(v).hp+'</span></span>'+icon('go'),'activate',u.uid+','+v.uid,false,'item')).join(''));
   }
-  function cardInfo(id,u) {
+  function cardInfo(id,u,origin='',back='') {
     if(G.cards[id].spell)return spellInfo(id);
-    const c=G.cards[id], f=G.groups[c.faction];
-    const stats=[['生命',u?u.hp+'/'+c.hp:c.hp],['攻擊',u?G.attack(state,u):c.atk],['防禦',u?G.defense(state,u):c.armor],['AG',u?G.speed(state,u):c.speed],['射程',c.range]];
-    let html='<div class="bio '+faction(id)+'"><div class="portrait">'+art(id)+'</div><div><b>'+
-      (f?crest(id)+' '+f[0]:'星門魔物')+(u&&c.colors?.includes('beast')?'　升階 '+G.fireRank(state,u):'')+'</b>'+
-      (c.cost?'<p class="desc">'+needText(c)+'<br>召喚 '+c.cost+' SP</p>':'<p class="desc">Lv.'+c.level+' ・ <b>'+c.skill+'</b>　'+c.text+'</p>')+'</div></div>'+
-      '<div class="stats">'+stats.map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div>';
+    const c=G.cards[id];
+    let html=face(c,u);
+    if(!c.cost)html+='<p class="desc"><b>'+c.skill+'</b>　'+c.text+'</p>';
     if(c.cost)html+=skillBook(c,u);
     if(c.colors?.includes('beast'))html+='<p class="sub">火影響力達 '+(c.cost+1)+' 時升一階。每階攻擊 +4，最多兩階。</p>';
     if(c.colors?.includes('crystal'))html+='<p class="sub">施法回合攻擊 +3，連續回合施法改為 +6。</p>';
@@ -331,8 +495,8 @@
         if(state.queue?.[0]===u.uid)html+=activeButton(u);
         else if(!state.queue)html+='<p class="sub desc">輪到此單位時，可選攻擊、主動技、休息或移動。</p>';
       }
-    }else html+=bill(id);
-    show('card',c.name,html);
+    }else if(!origin||origin==='levels')html+=bill(id);
+    show('card',u?'場上卡片':'卡片能力',html+back);
   }
   function bill(id){
     const c=G.cards[id],q=G.quote(state,id),reason=G.blocked(state,id);
@@ -345,9 +509,9 @@
     if(c.aim==='all')return html+'<div class="row">'+button('設定魔法　'+c.cost+' SP','cast',id)+'</div>';
     return html+G.spellTargets(state,id).map(v=>button(mini(v.id)+'<b>'+(c.aim==='grave'?'復活至':'敵方 ')+(v.cell+1)+' 格・'+G.info(v).name+'</b>'+icon('spell'),'cast',id+','+v.uid,false,'item '+c.faction)).join('');
   }
-  function spellInfo(id){
+  function spellInfo(id,origin='',back=''){
     const c=G.cards[id];
-    show('card',c.name,'<div class="bio '+c.faction+'"><div class="portrait">'+art(id)+'</div><div><b>'+crest(id)+' 魔法　Lv.'+c.cost+'</b><p>'+needText(c)+' ・ '+c.cost+' SP</p></div></div><p class="desc">'+c.text+'</p><p class="sub">設定後在換回合時與對手同時翻開。指定目標失效時不會改選。</p>'+bill(id));
+    show('card','魔法能力',face(c)+'<div class="book"><div><em>魔法</em><span><b>'+c.name+'</b>　'+c.text+'</span></div></div><p class="sub">設定後在換回合時與對手同時翻開。指定目標失效時不會改選。</p>'+(!origin||origin==='levels'?bill(id):'')+back);
   }
   function compact(id,index,edit=false,cell){
     const c=G.cards[id],q=G.quote(state,id);
@@ -356,12 +520,12 @@
   function library(cell){
     const cards=state.deck.filter(id=>cell===undefined||!G.cards[id].spell);
     const title=cell===undefined?'牌庫　'+cards.length+' / 15':'召喚至第 '+(cell+1)+' 格';
-    show('library',title,'<p class="desc">'+(state.played?'已出「'+G.cards[state.played].name+'」，本回合可調整位置。':cards.length?'任選一張。每回合最多出一張單位或魔法。':'已無可選卡牌。')+'</p><div class="grid5">'+cards.map((id,i)=>compact(id,i,false,cell)).join('')+'</div><div class="row">'+button('查看支援','support','',false,'secondary')+button('分配影響力','levels')+'</div>');
+    show('library',title,'<p class="desc">'+(state.played?'已出「'+G.cards[state.played].name+'」，請開始行動。':cards.length?'任選一張。每回合最多出一張單位或魔法。':'已無可選卡牌。')+'</p><div class="grid5">'+cards.map((id,i)=>compact(id,i,false,cell)).join('')+'</div><div class="row">'+button('查看支援','support','',false,'secondary')+button('分配影響力','levels')+'</div>');
   }
   function supportView(){
     show('support','支援順序',state.support.map((list,side)=>'<p><b>'+(side?'敵':'我')+'方　'+state.lp[side]+' / 6 LP</b></p>'+list.map((k,i)=>{
       const [name,text,id]=G.supports[k],used=i<6-state.lp[side];
-      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+name+'</b>　'+text+'</span>'+(used?'已用':'')+'</div>';
+      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+name+'</b>　LP 1 ・ '+text+'</span>'+(used?'已用':'')+'</div>';
     }).join('')).join(''));
   }
   function deck(){
@@ -382,7 +546,7 @@
   function swap(i){
     const list=Object.entries(G.supports).map(([k,[name,text,id]])=>{
       const pos=backup.indexOf(k);
-      return button(mini(id)+'<span><b>'+name+'</b>　'+text+'<span class="sub">'+(pos===i?'目前選擇':pos<0?'替換為此支援':'與第 '+(pos+1)+' 張交換')+'</span></span>'+icon(pos===i?'tick':'plus'),'sub',i+','+k,false,'item'+(pos===i?' selected':''));
+      return button(mini(id)+'<span><b>'+name+'</b>　LP 1 ・ '+text+'<span class="sub">'+(pos===i?'目前選擇':pos<0?'替換為此支援':'與第 '+(pos+1)+' 張交換')+'</span></span>'+icon(pos===i?'tick':'plus'),'sub',i+','+k,false,'item'+(pos===i?' selected':''));
     });
     show('support-edit','支援 '+(i+1)+' ・ '+G.supports[backup[i]][0],list.join(''));
   }
@@ -390,8 +554,8 @@
     const tabs=Object.entries(G.groups).map(([id,f])=>button(f[0],'tab',id,false,'faction '+id+(tab===id?' active':''))).join('');
     const list=G.pool.filter(id=>faction(id)===tab).map(id=>{
       const c=G.cards[id],count=draft.filter(x=>x===id).length;
-      const timing=c.spell?'':c.open?'英雄開場・'+G.openings[c.open].join('　'):'登場一次・'+G.entries[c.entry].join('　');
-      return button(mini(id)+'<span><b>'+c.name+'</b>　'+(c.spell?'魔法':c.open?'英雄':'單位')+' '+c.cost+' SP ・ '+needText(c)+'<span class="sub">'+(c.spell?'':timing+'<br>'+traitType(c)+'・'+c.skill+'　')+c.text+'</span></span><strong>×'+count+'</strong>','pick',id,id!==draft[chosen]&&count>=3,'item '+tab+(id===draft[chosen]?' selected':''));
+      return '<div class="candidate">'+button(mini(id)+'<span><b>'+c.name+'</b> ・ '+needText(c)+summary(c)+'</span>','peek','catalog,'+id,false,'item scan '+tab)+
+        button('<b>×'+count+'</b><span>換入</span>','pick',id,id!==draft[chosen]&&count>=3,'swapIn')+'</div>';
     });
     show('catalog','換牌 ・ '+G.cards[draft[chosen]].name,'<div class="tabs">'+tabs+'</div><p class="desc">'+G.groups[tab][2]+'</p>'+list.join('')+'<div class="row fixed">'+button('返回組牌','editor')+'</div>');
   }
@@ -402,12 +566,13 @@
     }).join(''));
   }
   function confirmStage(i) {
-    if(i===state.stage && modal==='map' && !state.result) return hide();
+    if(i===state.stage && modal==='map' && !state.result)return screen==='port'?embark():hide();
     show('confirm',i===state.stage?'重新挑戰':'切換關卡','<p>將從「'+G.stages[i].name+'」的第一回合開始。本局進度會重置，保留編隊和通關紀錄。</p><div class="row">'+button('取消','cancel','',false,'secondary')+button('確定開始','start',i)+'</div>');
   }
-  function start(i) {
+  function start(i,stayInPort=false) {
     hide(); state=G.start(i,profile.deck,profile.support); history=[]; logs=[]; record(G.stages[i].story);
-    save(); render(); play();
+    save(); if(stayInPort)return port();
+    if(screen==='battle'){render();play();}else embark();
     if(i===G.stages.length-1){
       const boss=document.querySelector('[data-king]');
       boss?.classList.add('arrive');
@@ -415,6 +580,7 @@
     }
   }
   function result() {
+    if(excursion)return tripResult();
     const win=state.result==='win', last=state.stage===G.stages.length-1;
     const survivors=G.living(state,win?0:1).map(u=>mini(u.id)).join('');
     const best=profile.best[state.stage];
@@ -434,7 +600,7 @@
     for(const note of state.notes)record(note);
     const last=state.notes.at(-1);
     state.notes=[];
-    if(state.result==='win')profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
+    recordFinish();
     hide();save();render(last||label);play(580);
     if(state.result)result();
     if(last)$(last.startsWith('我')?'army':'opponent').animate([{background:'#d9513c',transform:'scale(1.14)'},{transform:'none'}],{duration:700});
@@ -448,6 +614,30 @@
     const v=b.dataset.value;
     switch(b.dataset.do) {
       case 'cancel': hide();break;
+      case 'audio':profile[v]=!profile[v];configure();refreshPort();mix();save();audioPanel();break;
+      case 'port':port();break;
+      case 'portLink':portLink(v);break;
+      case 'trip':{const [type,index]=v.split(',');trip(type,+index);break;}
+      case 'manual':$('help').onclick();break;
+      case 'lesson':guide(+v<0?-v-1:+v,+v<0);break;
+      case 'talk':talk(+v);break;
+      case 'guild':profile.guild=v;save();portLink('guild');break;
+      case 'avatar':{
+        if(!badges.includes(v))return;
+        if(!profile.owned.includes(v)){
+          if(profile.credits<2)return;
+          profile.credits-=2;profile.owned.push(v);
+        }
+        profile.avatar=v;save();refreshPort();modal==='shop'?shop():traveler();break;
+      }
+      case 'claim':if(profile.claim!==dateKey()){profile.credits+=2;profile.claim=dateKey();save();}portLink('supply');break;
+      case 'browse':atlasGroup=v;atlas();break;
+      case 'souls':souls();break;
+      case 'peek':{const [origin,id]=v.split(',');focusSlot=undefined;peek(id,origin);break;}
+      case 'backList':{
+        if(v==='levels')influence();else if(v==='catalog')catalog();else atlas();
+        $('panel').scrollTop=returnOffset;break;
+      }
       case 'levels':influence();break;
       case 'raise':
         if(canRaise(v)){
@@ -497,7 +687,7 @@
         change(()=>G.setSpell(state,key,target?+target:undefined),'SET・'+G.magic[key].name);
         break;
       }
-      case 'apply':if(G.validDeck(draft)&&G.validSupport(backup)){profile.deck=draft.slice();profile.support=backup.slice();start(state.stage);}break;
+      case 'apply':if(G.validDeck(draft)&&G.validSupport(backup)){profile.deck=draft.slice();profile.support=backup.slice();start(state.stage,screen==='port');}break;
       case 'stage':confirmStage(+v);break;
       case 'start':start(+v);break;
       case 'deck':editDeck();break;
@@ -539,7 +729,7 @@
     ['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     ['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.4.2</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.5.0</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
@@ -550,7 +740,7 @@
     }
   };
   $('rate').onclick=()=>{profile.rate=profile.rate%3+1;configure();save();};
-  $('sound').onclick=()=>{profile.sound=!profile.sound;configure();play();save();};
+  $('sound').onclick=audioPanel;
   $('undo').onclick=()=>{
     if(!history.length||busy)return;
     const last=history.pop();state=last.state;logs.length=Math.min(last.length,logs.length);
@@ -655,7 +845,8 @@
     }
     strike(lead,event.changes);
     await delay(180);
-    play(event.actor?155:720);
+    play(event.direct?'direct':event.from!=null?'step':event.rest||event.changes.some(x=>x.delta>0)?'heal':
+      event.shown||event.opening||event.trigger?'skill':event.actor?'hit':720);
     for(const {uid,delta} of event.changes) {
       const u=s.units.find(x=>x.uid===uid), el=document.querySelector('.unit[data-unit="'+uid+'"]');
       if(!el)continue;
@@ -696,9 +887,9 @@
       $('opening').hidden=true;
       for(const event of plan.events)record(event.log,event.snapshot.round);
       state=plan.state;history=[];logs=logs.slice(-80);
-      if(state.result==='win')profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
+      recordFinish();
       busy=false;save();render();
-      if(state.result){play(state.result==='win'?880:115);result();}
+      if(state.result){play(state.result==='win'?'victory':'loss');result();}
     }
   }
   $('go').onclick=()=>{
@@ -710,7 +901,7 @@
   $('setZone').onclick=zoneInfo;
   if(!logs.length)record(G.stages[state.stage].story);
   save(); configure(); render(migrated?'已保留通關紀錄，新牌制從本關重開':saved&&!state.result?'已接續上次的戰鬥':null);
-  if(state.result)result();
+  navigate('title');
   if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
   }
