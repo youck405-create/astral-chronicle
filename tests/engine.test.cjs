@@ -1,236 +1,214 @@
-const {test}=require('node:test');
+const test=require('node:test');
 const assert=require('node:assert/strict');
 const G=require('../engine.js');
-
-test('未召喚不能開戰，無法超支或召喚敵人',()=>{
+function setup(...ids){
   const s=G.start();
-  assert.equal(G.resolve(s),null);
-  assert.equal(G.summon(s,'wolf',0),false);
-  assert.equal(G.summon(s,'mage',9),false);
-  G.summon(s,'knight',0);
-  assert.equal(G.summon(s,'sprite',0),false);
-  assert.equal(s.sp,0);
-});
-
-test('速度優先，同速依登場順序，疾風只影響我方',()=>{
-  const s=G.start();
-  G.summon(s,'archer',1);
-  assert.deepEqual(G.order(s).map(x=>x.id),['imp','archer','slime']);
-  G.tactic(s,'haste');
-  assert.deepEqual(G.order(s).map(x=>G.speed(s,x)),[12,7,4]);
-  const {state,events}=G.resolve(s);
-  assert.equal(events[1].changes[0].delta,-18);
-  assert.equal(G.tactic(state,'ward'),false);
-  assert.equal(state.tactic,null);
-});
-
-test('普通攻擊優先前排，弓手與蝙蝠狙擊後排，禁止重疊或跨界',()=>{
-  const s=G.start(1);s.sp=10;
-  const k=G.summon(s,'knight',0), a=G.summon(s,'archer',8);
-  const c=G.summon(s,'cleric',7);
-  assert.equal(G.targets(s,s.units[0])[0],k);
-  assert.equal(G.targets(s,s.units[1])[0],a);
-  assert.equal(G.targets(s,a)[0].id,'bat');
-  assert.equal(G.summon(s,'sprite',7),false);
-  assert.equal(G.move(s,k.uid,8),false);
-  assert.equal(G.move(s,k.uid,-1),false);
-  assert.ok(G.move(s,c.uid,4));
-  assert.equal(G.targets(s,a)[0].id,'wolf');
-  assert.ok(G.move(s,k.uid,6));
-  assert.equal(G.targets(s,k).length,0);
-});
-
-test('防禦、治療與回魔不超上限，結算不修改來源',()=>{
-  const s=G.start();
-  G.summon(s,'knight',0);
-  const copy=structuredClone(s);
-  const r=G.resolve(s);
-  assert.deepEqual(s,copy);
-  assert.equal(G.living(r.state,0)[0].hp,31);
-  r.state.sp=10;
-  G.tactic(r.state,'restore');
-  const n=G.resolve(r.state);
-  assert.equal(n.events[0].changes[0].delta,7);
-  assert.equal(n.state.sp,10);
-});
-
-test('祭司只治療受傷最多的存活角色',()=>{
-  const s=G.start();s.sp=10;
-  const tank=G.summon(s,'knight',0);
-  G.summon(s,'cleric',1);
-  tank.hp=12;
-  const heal=G.resolve(s).events.find(e=>e.label.includes('晨光'));
-  assert.deepEqual(heal.changes[0],{uid:tank.uid,delta:9});
-});
-
-test('風刃、星火突襲、龍焰與逆轉勝利',()=>{
-  const s=G.start();s.sp=10;
-  G.summon(s,'mage',1);G.summon(s,'sprite',0);G.summon(s,'lancer',2);
-  const {events,state}=G.resolve(s);
-  assert.equal(events[0].changes[0].delta,-13);
-  assert.deepEqual(events[2].changes.map(x=>x.delta),[-14,-4]);
-  assert.match(events[3].label,/龍焰/);
-  assert.equal(state.units.some(u=>u.id==='slime'),false);
-  assert.equal(events.some(e=>e.actor===1),false);
-});
-
-test('日蝕命中全體、半血增傷、星幕只生效一回合',()=>{
-  const s=G.start(4);s.round=3;s.sp=10;
-  s.units[1].hp=50;
-  G.summon(s,'knight',0);G.summon(s,'sprite',1);
-  assert.ok(G.eclipse(s));
-  G.tactic(s,'ward');
-  const {events,state}=G.resolve(s);
-  assert.deepEqual(events.find(e=>e.label.includes('日蝕')).changes.map(h=>h.delta),[-8,-11]);
-  assert.ok(!G.eclipse(state));
-  assert.equal(state.tactic,null);
-});
-
-test('清場直接勝利，不會被下一回合增援攔截，結束後不會重複行動',()=>{
-  const s=G.start(1);
-  s.units.splice(1);s.units[0].hp=1;G.summon(s,'sprite',1);
-  assert.equal(G.wave(s),'imp');
-  const r=G.resolve(s);
-  assert.equal(r.state.result,'win');
-  assert.equal(r.events.length,1);
-  assert.equal(G.resolve(r.state),null);
-  assert.equal(G.summon(r.state,'sprite',1),false);
-});
-
-test('全滅後立刻停止並允許全新開局',()=>{
-  const s=G.start(3);G.summon(s,'sprite',0);
-  const {state}=G.resolve(s);
-  assert.equal(state.result,'loss');
-  assert.equal(G.start(3).sp,3);
-});
-
-test('射程只計算有人的橫排，倒下後空格不會被其他角色占用',()=>{
-  const s=G.start();s.sp=10;
-  const rear=G.summon(s,'knight',8);
-  assert.equal(G.targets(s,rear)[0].id,'slime');
-  const other=G.summon(s,'sprite',4);
-  assert.equal(G.targets(s,rear).length,0);
-  other.hp=1;
-  const r=G.resolve(s);
-  assert.ok(r.events.find(e=>e.actor===rear.uid).changes.length);
-  assert.equal(G.at(r.state,0,8).uid,rear.uid);
-  assert.ok(G.vacant(r.state,0,4));
-});
-
-test('雙方各 9 格，棋盤已滿不能再支付 SP',()=>{
-  const s=G.start();
-  for(const k of G.cells){
-    s.sp=3;assert.ok(G.summon(s,'knight',k));
-    assert.equal(G.at(s,0,k).cell,k);
-  }
-  s.sp=3;
-  assert.equal(G.summon(s,'knight',8),false);
-  assert.equal(s.sp,3);
-  assert.equal(G.living(s,0).length,9);
-});
-
-test('聖光供給與鐵壁，同排增益只計一次',()=>{
-  const s=G.start();s.sp=10;s.round=2;
-  G.summon(s,'marshal',0);G.summon(s,'marshal',1);
-  const o=G.summon(s,'oracle',2);
-  assert.equal(G.defense(s,o),3);
-  G.move(s,o.uid,7);
-  assert.equal(G.defense(s,o),1);
-  assert.equal(G.resolve(s).state.sp,5);
-});
-
-test('星月升起、死亡發動、墓地強化、削減敵方 SP 延後援軍',()=>{
-  const s=G.start(1);s.sp=10;
-  const reap=G.summon(s,'reaper',0);reap.hp=1;
-  const witch=G.summon(s,'witch',1);
-  const r=G.resolve(s);
-  assert.ok(r.events.some(e=>e.label.includes('死亡發動')&&e.changes[0].delta===-12));
-  assert.deepEqual(r.state.grave[0],['reaper']);
-  assert.equal(r.state.enemySP,1);assert.deepEqual(r.state.pending,['imp']);
-  assert.equal(G.attack(r.state,witch),15);
-  r.state.round=3;
-  assert.equal(G.attack(r.state,witch),21);assert.equal(G.speed(r.state,witch),7);
-  assert.ok(G.resolve(r.state).events.some(e=>e.label.includes('增援')));
-});
-
-test('密探登場可封鎖未行動的目標',()=>{
-  const s=G.start();G.summon(s,'spy',1);
-  const plan=G.resolve(s);
-  assert.ok(plan.events.some(e=>e.label.includes('封影停動')&&!e.changes.length));
-  assert.equal(plan.state.enemySP,1);
-});
-
-test('獸人部落擊倒升階，普通回合保留加成',()=>{
-  const s=G.start();s.units[0].hp=10;
-  G.summon(s,'lion',2);
-  const next=G.resolve(s).state;
-  const lion=G.at(next,0,2);
-  assert.equal(lion.rank,1);assert.equal(G.attack(next,lion),18);
-});
-
-test('魔法卡移位、反卻、分解與兩張連鎖上限',()=>{
-  const s=G.start();s.sp=10;
-  assert.equal(G.cast(s,'return',1),false);
-  const sage=G.summon(s,'sage',8);
-  assert.equal(G.cast(s,'shift',1),false);
-  assert.ok(G.cast(s,'shift',2));
-  assert.equal(G.at(s,1,7).id,'imp');
-  assert.equal(G.cast(s,'shift',1),false);
-  assert.ok(G.cast(s,'return',1));
-  assert.equal(G.cast(s,'break',0),false);
-  assert.equal(G.attack(s,sage),20);
-  assert.equal(s.sp,6);
-  const next=G.resolve(s).state;
-  assert.deepEqual(next.chain,[]);
-  assert.ok(G.living(next,1).some(u=>u.id==='slime'&&u.born===2));
-  s.chain=[];
-  assert.ok(G.cast(s,'break',0));
-  assert.deepEqual(s.pending,[]);assert.deepEqual(s.grave[1],['slime']);
-  assert.equal(G.cast(s,'return',2),false);
-  const boss=G.start(4);G.summon(boss,'sage',0);
-  assert.equal(G.cast(boss,'return',2),false);
-});
-
-test('舊版五人陣形可無損轉換，保留進度且不重複占格',()=>{
-  const s=G.start(2);
-  s.round=5;
-  for(let i=0;i<5;i++){s.sp=3;G.summon(s,'knight',i);}
-  for(const u of s.units){u.row=u.cell<3?0:1;delete u.cell;delete u.rank;}
-  for(const k of ['grave','enemySP','chain','pending'])delete s[k];
-  const next=G.migrate(s);
-  assert.equal(next.round,5);assert.equal(next.stage,2);
-  assert.deepEqual(G.living(next,0).map(u=>u.cell),[1,0,2,7,6]);
-  assert.deepEqual(G.migrate(next),next);
-  assert.ok(G.resolve(next));
-});
-
-for(const [name,deck,ward] of [
-  ['混編',['knight','archer','sprite','mage'],3],
-  ['神聖帝國',['knight','cleric','marshal','oracle'],3],
-  ['星月帝國',['archer','witch','reaper','spy'],1],
-  ['獸人部落',['sprite','lancer','lion','fang'],1],
-  ['水晶議會',['mage','frost','tide','sage'],3],
-]){
-  test(name+'可通過全部五關',()=>{
-    if(name!=='混編')assert.ok(deck.every(id=>G.factions[G.cards[id].faction][0]===name));
-    for(let i=0;i<G.stages.length;i++){
-      let s=G.start(i);
-      while(!s.result&&s.round<=25){
-        const id=deck[(s.round-1)%4];
-        const priority=[null,[1,0,2],[4,3,5],[7,6,8]][Math.min(3,G.cards[id].range)];
-        const pos=priority.concat(G.cells).find(k=>G.vacant(s,0,k));
-        G.summon(s,id,pos);
-        if(s.round===ward)G.tactic(s,'ward');
-        s=G.resolve(s).state;
-        assert.ok(s.sp>=0&&s.sp<=10);
-        assert.ok(s.units.every(u=>u.hp>0&&u.hp<=G.info(u).hp));
-        for(const side of [0,1]){
-          const cells=G.living(s,side).map(u=>u.cell);
-          assert.equal(cells.length,new Set(cells).size);
-          assert.ok(cells.every(k=>G.cells.includes(k)));
-        }
-      }
-      assert.equal(s.result,'win',G.stages[i].name);
-    }
-  });
+  s.deck=ids;s.sp=10;
+  s.levels={holy:5,moon:5,beast:5,crystal:5};
+  return s;
 }
+const round=s=>G.resolve(s,()=>0).state;
+const friend=s=>G.living(s,0);
+const enemy=s=>G.living(s,1);
+test('13 loadouts all have 15+5, and complete skill and portrait data',()=>{
+  assert.equal(G.presets.length,13);
+  for(const p of G.presets){
+    const s=G.start(0,p.deck,p.support);
+    assert.equal(s.deck.length,15);assert.equal(s.support[0].length,5);
+    assert.equal(s.pending.length+enemy(s).length,15);
+  }
+  assert.equal(G.heroes.length,36);assert.equal(Object.keys(G.magic).length,10);
+  for(const id of G.heroes){
+    const c=G.cards[id];assert.ok(G.actions[c.active]&&G.openings[c.open]&&G.reactions[c.react]&&c.skill&&c.text);
+  }
+  assert.equal(new Set(Object.values(G.cards).map(c=>c.art)).size,52);
+  assert.throws(()=>G.start(0,['knight']));
+  assert.equal(G.validDeck(Array(15).fill('mage')),false);
+  assert.equal(G.validSupport(Array(5).fill('shock')),false);
+});
+function foe(s,id='slime',cell=1,hp=G.cards[id].hp){
+  const u={id,uid:s.next++,side:1,cell,hp,born:0,rank:0};
+  s.units.push(u);
+  return u;
+}
+function battle(...ids){
+  const s=setup(...ids);s.pending=[];
+  return s;
+}
+test('both start on 5 SP, pay influence and card level, then gain 2',()=>{
+  const s=G.start();s.deck=['sprite'];
+  assert.equal(s.sp,5);assert.equal(s.enemySP,5);
+  assert.equal(G.deploy(s,'sprite',1),false);
+  G.invest(s,'beast',2);assert.ok(G.deploy(s,'sprite',1));assert.equal(s.sp,1);
+  const t=round(s);assert.equal(t.sp,3);assert.equal(t.enemyLevels.crystal,1);
+  assert.equal(t.enemySP,5);assert.equal(t.played,null);
+  assert.equal(s.round,1);assert.equal(t.round,2);
+  const a=G.start();a.sp=14;a.enemySP=10;a.pending=[];
+  assert.equal(round(a).sp,16);assert.equal(round(a).enemySP,12);
+});
+test('Lv3 cannot come out on 5 SP at zero influence, even if the player invests first',()=>{
+  const s=G.start();G.invest(s,'holy',3);assert.equal(G.deploy(s,'marshal',1),false);
+  assert.equal(s.sp,2);assert.equal(s.deck.length,15);
+  const a=round(s);assert.equal(a.levels.holy,3);assert.ok(G.deploy(a,'marshal',1));
+});
+test('one play per round, setting a spell spends only once, no effect until the next turn',()=>{
+  let s=battle('knight','dawn','cleric','knight');
+  assert.ok(G.deploy(s,'knight',4));assert.deepEqual(s.deck,['dawn','cleric','knight']);
+  assert.equal(G.setSpell(s,'dawn'),false);assert.equal(G.deploy(s,'cleric',1),false);
+  s=round(s);const before=s.sp;
+  assert.ok(G.setSpell(s,'dawn'));assert.equal(s.sp,before-1);
+  assert.equal(G.deploy(s,'knight',0),false);assert.equal(G.setSpell(s,'dawn'),false);
+  assert.equal(s.set[0].id,'dawn');assert.equal(s.grave[0].length,0);
+  s=round(s);assert.equal(s.sp,before-1+2+3);assert.deepEqual(s.set,[null,null]);
+  assert.deepEqual(s.grave[0],['dawn']);assert.equal(round(s).sp,s.sp+2);
+});
+test('both SET cards reveal together and simultaneous heal plus damage is applied once',()=>{
+  const s=battle('meteor');s.pending=['dawn'];
+  const u=foe(s,'slime',0,20);
+  assert.ok(G.setSpell(s,'meteor',u.uid));assert.equal(u.hp,20);
+  const {events,state:t}=G.resolve(s);
+  const reveal=events.filter(e=>e.shown);
+  assert.equal(reveal.length,1);assert.deepEqual(reveal[0].shown,['meteor','dawn']);
+  assert.equal(enemy(t)[0].hp,6);assert.deepEqual(t.grave,[['meteor'],['dawn']]);
+});
+test('spell remains set until last actor, invalid target fizzles, no automatic retargeting',()=>{
+  const s=battle('mage','meteor');const u=G.deploy(s,'mage',0);s.played=null;
+  const v=foe(s,'slime',0,2);foe(s,'slime',1);
+  assert.equal(G.setSpell(s,'meteor',888),false);G.setSpell(s,'meteor',v.uid);
+  const t=G.advance(s).state;
+  assert.equal(t.queue[0],u.uid);assert.ok(t.set[0]);
+  const r=G.advance(t,{type:'attack',uid:u.uid},()=>0);
+  assert.equal(enemy(r.state)[0].hp,26);
+  assert.match(r.events.at(-1).label,/無目標/);
+  assert.equal(r.state.closed[0].uid,v.uid);
+});
+test('same AGI is randomized and the chosen order survives a save and reload',()=>{
+  const s=battle('cleric');const u=G.deploy(s,'cleric',1),v=foe(s);
+  const a=G.advance(s,null,()=>0),b=G.advance(s,null,()=>.99);
+  assert.equal(a.events[0].actor,v.uid);assert.equal(b.events.length,0);
+  assert.equal(b.state.queue[0],u.uid);
+  const saved=JSON.parse(JSON.stringify(b.state));
+  assert.equal(G.advance(saved,{type:'skill',uid:v.uid}),null);
+  assert.equal(G.advance(saved,{type:'attack',uid:u.uid}).events[0].actor,u.uid);
+  assert.equal(G.invest(saved,'moon'),false);assert.equal(G.move(saved,u.uid,3),false);
+});
+test('manual action replaces normal attack, supports choosing a particular enemy',()=>{
+  const s=battle('cavalier');const u=G.deploy(s,'cavalier',1);foe(s);const v=foe(s,'imp',4);
+  const t=G.advance(s).state;
+  assert.equal(t.queue[0],u.uid);
+  const r=G.advance(t,{type:'skill',uid:u.uid,target:v.uid});
+  assert.equal(r.events[0].changes[0].uid,v.uid);
+  assert.equal(r.events.filter(e=>e.actor===u.uid).length,1);
+  assert.equal(r.state.sp,s.sp+2);
+  assert.equal(G.resolve(s,()=>0).events[0].changes[0].uid,2);
+  assert.equal(G.resolve(s,()=>.99).events[0].changes[0].uid,3);
+});
+test('three copies give two revivals. Each costs one SP, sends a card to grave and holds its square',()=>{
+  let s=battle('oracle','oracle','oracle','cleric');
+  G.deploy(s,'oracle',1);foe(s,'king');
+  for(let i=0;i<3;i++){
+    friend(s)[0].hp=1;s=round(s);
+    const v=s.closed[0];assert.ok(v);assert.equal(s.lp[0],6);
+    assert.equal(G.vacant(s,0,1),false);assert.equal(G.deploy(s,'cleric',1),false);
+    const before=s.sp;
+    if(i===2){
+      assert.equal(G.revive(s,v.uid),false);assert.ok(G.release(s,v.uid));
+      assert.equal(s.lp[0],5);assert.match(s.notes[0],/星泉/);break;
+    }
+    const u=G.revive(s,v.uid);
+    assert.equal(s.sp,before-1);assert.equal(u.cell,1);assert.equal(u.hp,G.cards.oracle.hp);
+    assert.equal(u.opened,undefined);assert.equal(s.played,null);
+    assert.equal(s.grave[0].length,i+1);assert.equal(G.revive(s,v.uid),false);
+  }
+  assert.deepEqual(s.grave[0],['oracle','oracle','oracle']);
+});
+test('AI revives with a real copy and 1 SP, no repeat on the next turn',()=>{
+  const s=battle('meteor');const u=foe(s,'slime',0,12);
+  G.setSpell(s,'meteor',u.uid);const t=round(s);
+  assert.equal(t.closed[0].side,1);t.pending=['slime'];
+  const r=round(t);assert.equal(r.enemySP,t.enemySP+1);assert.equal(r.pending.length,0);
+  assert.deepEqual(r.grave[1],['slime']);assert.equal(enemy(r)[0].cell,0);
+});
+test('unaffiliated heroes have no level requirement or revival, same-name limit enforced',()=>{
+  for(const id of ['mech','owl','gun','whale']){
+    let s=G.start();s.deck=[id,id,'rebirth'];s.pending=[];
+    const u=G.deploy(s,id,0);assert.ok(u);s=round(s);
+    assert.equal(G.deploy(s,id,1),false);foe(s,'king');friend(s)[0].hp=1;
+    s=round(s);assert.deepEqual(s.grave[0],[id]);assert.equal(s.closed.length,0);
+    assert.equal(s.fallen.length,0);assert.equal(s.lp[0],5);
+  }
+});
+test('dual requires both influences',()=>{
+  for(const id of G.heroes.filter(id=>G.cards[id].faction==='dual')){
+    const s=setup(id);const c=G.cards[id];
+    for(const k of c.colors){s.levels[k]=c.need[k]-1;assert.equal(G.deploy(s,id,0),false);s.levels[k]++;}
+    s.sp=c.cost-1;assert.equal(G.deploy(s,id,0),false);s.sp++;assert.ok(G.deploy(s,id,0));
+  }
+});
+test('grave magic restores a retired ally at the original position, no repeated opening',()=>{
+  let s=battle('reaper','rebirth');const u=G.deploy(s,'reaper',1);
+  u.hp=1;foe(s,'slime');s=round(s);assert.equal(enemy(s)[0].hp,6);
+  G.release(s,u.uid);assert.ok(G.setSpell(s,'rebirth',u.uid));
+  s=round(s);assert.equal(friend(s)[0].cell,1);assert.equal(friend(s)[0].opened,undefined);
+  assert.deepEqual(s.grave[0],['rebirth']);
+});
+test('LP loss and support order, with a final unprotected LP',()=>{
+  let s=G.start();const names=s.support[0].map(k=>G.supports[k][0]);
+  for(let i=0;i<6;i++){
+    const r=G.resolve(s);s=r.state;
+    assert.equal(s.lp[0],5-i);assert.equal(s.result,i===5?'loss':null);
+    if(i<5)assert.ok(r.events.some(e=>e.label.includes(names[i])));
+  }
+  assert.equal(G.resolve(s),null);
+});
+test('return to deck, direct send bypasses revival, boss immunity',()=>{
+  for(const id of ['return','verdict','break']){
+    const s=battle(id);const v=foe(s,'imp',4,12);
+    G.setSpell(s,id,v.uid);const t=round(s);
+    assert.equal(t.closed.length,0);
+    if(id==='return'){assert.equal(t.pending[0],'imp');assert.equal(t.lp[1],6);}
+    else {assert.deepEqual(t.grave[1],['imp']);assert.equal(t.lp[1],5);}
+    const b=battle(id);const king=foe(b,'king');assert.equal(G.setSpell(b,id,king.uid),false);
+  }
+});
+test('time stop applies for two actual turns following reveal, boss loses one action',()=>{
+  const s=battle('stop');foe(s);foe(s,'king',4);
+  G.setSpell(s,'stop');const t=round(s);
+  assert.equal(t.round,2);assert.equal(enemy(t)[0].stop,3);assert.equal(enemy(t)[1].stop,2);
+  assert.equal(round(t).lp[0],t.lp[0]);
+});
+test('fixed night, fire ranks, HP scaling and special summon effects',()=>{
+  let s=battle('night');G.setSpell(s,'night');s=round(s);
+  for(const i of [2,3,4]){s.round=i;assert.ok(G.moon(s));}s.round=5;assert.equal(G.moon(s),false);
+  s=battle('cap');s.levels.beast=3;const v=G.deploy(s,'cap',1);const base=G.attack(s,v);
+  v.hp-=20;assert.equal(G.attack(s,v),base-5);G.invest(s,'beast');assert.equal(G.attack(s,v),base-1);
+  for(const id of ['doll','raider','duchess']){
+    const a=battle(id);const u=G.deploy(a,id,1);
+    if(id==='duchess'){foe(a);const b=G.advance(G.advance(a).state,{type:'skill',uid:u.uid}).state;
+      assert.equal(b.lp[0],5);assert.equal(friend(b).length,3);}
+    else assert.equal(friend(a).length,id==='doll'?2:3);
+    assert.equal(a.deck.length,0);
+  }
+});
+test('13 decks can complete 5 stages, no duplicate slots or negative resources',()=>{
+  for(const p of G.presets)for(let i=0;i<5;i++){
+    let s=G.start(i,p.deck,p.support);
+    assert.ok(s.pending.every(id=>s.pending.filter(x=>x===id).length<=3));
+    for(let n=0;!s.result&&n<60;n++){
+      for(const u of s.closed.slice())if(!u.side)G.revive(s,u.uid);
+      for(const id of s.deck){
+        const c=G.cards[id],q=G.quote(s,id);
+        if(q.cost>s.sp||G.blocked(s,id))continue;
+        for(const [k,n] of q.gaps)G.invest(s,k,n);
+        if(c.spell)assert.ok(G.setSpell(s,id,G.spellTargets(s,id)[0].uid));
+        else assert.ok(G.deploy(s,id,G.cells.find(k=>G.vacant(s,0,k))));
+        break;
+      }
+      s=round(s);
+      const all=[...s.units,...s.closed];
+      assert.equal(new Set(all.map(u=>u.side*9+u.cell)).size,all.length);
+      assert.ok(s.sp>=0&&s.enemySP>=0&&s.units.every(u=>u.hp>0));
+    }
+    assert.ok(s.result,p.name+' '+i);
+  }
+});

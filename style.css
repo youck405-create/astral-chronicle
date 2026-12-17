@@ -226,7 +226,7 @@ header,.title,.line{height:auto;min-height:0}
 .field.enemy,.field.ally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));height:auto;min-height:0;margin:2px 0;gap:4px}
 .field .slot,.field .unit{max-width:none;width:100%;height:100%;border-radius:7px;min-height:0}
 .field .slot{background:linear-gradient(145deg,#0a1f3bab,#061126bf);border:1px solid #bbdcff5c;flex-direction:row;font-size:clamp(12px,3.4vw,15px);gap:5px;color:#d6eaff;box-shadow:inset 0 0 0 2px #090f2638}
-.field .slot.vacant{color:#ecd7ddc4;background:linear-gradient(155deg,#31132f99,#130e27b0);border-color:#ffb6b649}
+.field.enemy .slot.vacant{color:#ecd7ddc4;background:linear-gradient(155deg,#31132f99,#130e27b0);border-color:#ffb6b649}
 .field .slot svg{transform:none;width:14px;height:14px;opacity:.82}
 .field .unit{padding:1px 3px 2px 39%;border-color:var(--accent,var(--tint));box-shadow:0 2px 5px #0007;justify-content:center;align-items:stretch;background:#081326}
 .field .unit .face{position:absolute;inset:0 52% 0 0;border-radius:inherit;z-index:-2;overflow:hidden}
@@ -307,3 +307,83 @@ header,.title,.line{height:auto;min-height:0}
  .field .unit .life,.field.ally .unit .life{font-size:clamp(11px,1.6svh,15px)}
  .field .unit .hp{margin-inline:10px}
 }
+/* Influence and skill controls */
+.art.conflux::before{background-image:url(assets/conflux.webp)}
+.free{--accent:#d1dbe6}.dual{--accent:#f6b8db}
+.tabs{grid-template-columns:repeat(3,1fr)}
+.crests{display:inline-flex;gap:2px;vertical-align:middle}
+.summon .crests{position:absolute;right:3px;top:4px;flex-direction:column}
+.summon .crest{position:static}
+.field .unit .scheduled{color:#fff2b3;background:#653e09;border-radius:4px;font-size:11px;padding:0 3px}
+.handbar{gap:5px}
+.handbar #meter{font-size:13px;gap:0;justify-content:space-around;padding:4px 1px;border-color:#9fbbdb66}
+#meter span{color:var(--accent);white-space:nowrap}
+#meter b{color:var(--gold)}
+#sp{font-size:16px}#sp em{font-size:12px}
+#deck{padding-inline:7px}
+.lineup,.levels{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.lineup{color:var(--gold)}
+.level{background:#0d1d34;border:1px solid var(--accent);color:var(--accent);padding:9px 4px;border-radius:9px;font-size:14px}
+.level span{display:block;font-size:16px;margin-top:3px}
+.level:disabled{opacity:.48}
+#content .item strong{font-size:13px;white-space:nowrap}
+.bio .portrait{width:25%}
+.book{display:grid;gap:6px}
+.book>div{display:flex;align-items:baseline;gap:6px;font-size:13px;color:#d5e3f6}
+.book b{color:#fff}
+.book em{font-style:normal;white-space:nowrap;color:#96e6ff;border-radius:4px;padding:1px 4px;background:#173651}
+.book>div:last-child em{color:var(--gold);background:#493927}
+.bill{color:var(--gold);background:#0811249e;border-radius:6px;padding:6px 10px;margin-top:10px}
+@media(max-width:365px){
+ #deck svg{display:none}
+ #deck{padding-inline:5px;font-size:12px}
+ #sp{font-size:15px}
+ .handbar #meter{font-size:12px}
+ .book>div{font-size:12.5px}
+ .sheet{padding:12px}
+ .fixed{bottom:-12px}
+}
+/* Full deck, support sequence and loadouts */
+.art.legends::before{background-image:url(assets/legends.webp)}
+.art.arcana::before{background-image:url(assets/arcana.webp)}
+#hand{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#a7cdf666 transparent;gap:5px}
+#hand .summon{flex:0 0 max(75px,22%);scroll-snap-align:start}
+#hand .summon .name{font-size:clamp(12px,3.35vw,17px)}
+#note{order:2;display:flex;align-items:center;color:#f1d59d;background:#0c1832eb;gap:4px;white-space:nowrap;min-height:23px;border-radius:5px;padding-inline:5px}
+#note i{font-style:normal;color:#cedcf3}
+#note .next{color:#ffdc88;border-bottom:1px solid}
+.spent{opacity:.47;text-decoration:line-through}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0 12px}
+.tile{position:relative;isolation:isolate;border-radius:6px;aspect-ratio:.74;border:1px solid var(--accent);overflow:hidden}
+.tile i,.tile b{position:absolute;left:0;background:#030a19d9;color:var(--accent);font-size:11px;line-height:1.6}
+.tile i{top:0;border-radius:0 0 5px;padding:0 4px;font-style:normal}
+.tile b{right:0;bottom:0;white-space:nowrap;color:white;font-size:clamp(9.5px,2.86vw,12px);background:linear-gradient(transparent,#070d1cf5 40%);padding-top:9px}
+.position.marked{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+@media(min-width:650px){#hand .summon{flex-basis:15%}#note{gap:8px}}
+@media(max-width:360px){#note{gap:3px;padding-inline:2px;font-size:10.5px}.line b{gap:3px;padding-inline:4px}.grid5{gap:3px}}
+@media(max-height:700px){.tile{aspect-ratio:.85}#note{min-height:20px}}
+.rack{display:flex;gap:6px;min-width:0}
+#hand{flex:1;min-width:0}
+#hand .summon{flex-basis:max(74px,28%)}
+#foeSet{order:3;letter-spacing:0;font-size:11px;color:#c1bbeb;background:#130d32aa;border:1px solid #a491d57a;border-radius:5px;padding:2px 4px}
+#foeSet.loaded{background:#58277a}
+#setZone,.closed,.turnFace{position:relative;isolation:isolate;overflow:hidden;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;background:linear-gradient(145deg,#27163fee,#0f1a3eee);border:1px solid #a08aca;color:#eed5ff}
+#setZone{width:18%;max-width:110px;font-size:clamp(11px,2.97vw,14px)}
+#setZone b{font:bold 14px Georgia;letter-spacing:2px}
+#setZone svg{font-size:19px}
+#setZone.loaded{justify-content:space-between}
+#setZone.loaded>*:not(.art),.turnFace b{width:100%;background:#130e29ea;padding:3px 0}
+#hand .turnFace{flex:0 0 29%;justify-content:flex-end;font-size:13px}
+.commands{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:4px}
+.commands .row{margin:0}
+.commands .primary{min-height:0;height:100%;font-size:14px}
+.commands>.primary{background:linear-gradient(#24608f,#152e58);color:#f1f9ff;border-color:#a4d6fc}
+.closed{font-size:clamp(11px,3vw,14px);line-height:1.2;border-color:#a89a8f}
+.closed .art{filter:grayscale(.9) brightness(.34)}
+.closed b{color:#ffdf92}
+.field .current{outline:2px solid #ffdf95;box-shadow:0 0 13px #e8b961}
+#reveal:not([hidden]){position:fixed;inset:0;display:flex;justify-content:center;align-items:center;gap:16px;z-index:9;background:#01041c9e;pointer-events:none}
+#reveal .tile{width:min(33vw,164px);animation:flip .32s ease-out both;box-shadow:0 0 40px #739dd958}
+#reveal .tile b,#reveal .tile i{font-size:15px;text-align:center}
+@keyframes flip{from{transform:perspective(550px) rotateY(87deg) scale(.68)}to{transform:perspective(550px) rotateY(0) scale(1)}}
+@media(min-width:650px){#hand .summon{flex-basis:18%}}

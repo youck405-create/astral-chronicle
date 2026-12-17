@@ -1,125 +1,117 @@
+"""Use a fresh, isolated mobile Chromium profile for each run."""
 from playwright.sync_api import sync_playwright
 import os
-
-# Use a fresh browser profile, never the player's own saves.
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=os.environ.get("CHROME"),headless=True)
-    ctx=b.new_context(viewport={"width":360,"height":780},is_mobile=True,has_touch=True)
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME'),headless=True)
+    ctx=b.new_context(viewport={'width':360,'height':780},is_mobile=True,has_touch=True)
     a=ctx.new_page()
     errors=[]
-    a.on("pageerror",lambda e:errors.append(str(e)))
-    a.on("console",lambda m:errors.append(m.text) if m.type=="error" else None)
-    a.set_default_timeout(7000)
-    a.goto(os.getenv("GAME_URL","http://127.0.0.1:8080/"))
-    def tap(sel):a.locator(sel).first.tap()
-    def read():return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v3'))")
-    def state():return read()['state']
-    def use(id,cell):
-        tap(f'[data-card="{id}"]');tap(f'[data-value="{id},{cell}"]')
-    def snap(f):
-        if os.environ.get('SCREENSHOTS'):
-            a.screenshot(path=os.path.join(os.environ['SCREENSHOTS'],f+'.png'))
+    a.on('pageerror',lambda e:errors.append(str(e)))
+    a.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+    a.set_default_timeout(5500)
+    a.goto(os.getenv('GAME_URL','http://127.0.0.1:8080/'))
+    def tap(sel): a.locator(sel).first.tap()
+    def do(name,v=None): tap(f'[data-do="{name}"]'+('' if v is None else f'[data-value="{v}"]'))
+    def read(): return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v4'))")
+    def state(): return read()['state']
+    def snap(n):
+        if os.getenv('SCREENSHOTS'):
+            a.screenshot(path=os.path.join(os.getenv('SCREENSHOTS'),n+'.png'))
+    def wait():
+        a.wait_for_function("!document.querySelector('#go').disabled",timeout=18000)
+        assert not errors,errors
+    def step():
+        tap('#go')
+        if a.locator('[data-do=battle]').count(): do('battle')
+        wait()
+    def sample(n):
+        tap('#deck');do('presets');do('preset',n);do('apply')
     def check():
         assert not errors,errors
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight')
-    assert a.locator('#go').is_disabled()
-    tap('#map')
-    assert a.locator('#content button:disabled').count()==4
-    tap('#close')
-    tap('#deck')
-    assert a.locator('h1').inner_text()=='星界編年史'
-    assert '星界爭霸' in a.locator('#stage').inner_text()
-    for name in ['holy','moon','beast','crystal']:
-        tap('[data-do="tab"][data-value="'+name+'"]')
-        assert a.locator('[data-do="pick"].item').count()==4
-        tap('[data-do="pure"]')
-        if name=='crystal':snap("crystal")
-    tap('[data-do="apply"]')
-    assert read()['profile']['deck']==['mage','frost','tide','sage']
-    use('frost',8)
-    tap('#spell')
-    snap("magic")
-    tap('[data-value="return,1"]')
-    assert state()['pending']==['slime']
-    tap('#undo');tap('#undo')
-    tap('#deck')
-    tap('[data-value="holy"][data-do="tab"]');tap('[data-do="pure"]')
-    tap('[data-do="pick"][data-value="marshal"]');tap('[data-do="pick"][data-value="oracle"]')
-    tap('[data-value="beast"][data-do="tab"]');tap('[data-do="pick"][data-value="sprite"]')
-    tap('[data-value="crystal"][data-do="tab"]');tap('[data-do="pick"][data-value="mage"]')
-    tap('[data-do="apply"]')
-    assert read()['profile']['deck']==['knight','cleric','sprite','mage']
-    assert a.locator('#ally [data-pos]').all_text_contents()==['前排 1','前排 2','前排 3','中排 4','中排 5','中排 6','後排 7','後排 8','後排 9']
-    assert a.locator('#enemy [data-pos]').evaluate_all('els=>els.map(e=>Number(e.dataset.pos))')==list(range(9,0,-1))
+    for w,h in [(320,640),(393,852),(412,915),(1280,860),(360,684),(360,780)]:
+        a.set_viewport_size({'width':w,'height':h})
+        check()
+    assert state()['sp']==state()['enemySP']==5
     tap('#rate');tap('#rate')
-    tap('#sound');tap('#sound')
-    tap('[data-slot="0"]');tap('[data-value="sprite,0"]')
-    assert state()['sp']==1
-    tap('.ally .unit');tap('[data-do="move"][data-value="3,8"]')
-    assert state()['units'][-1]['cell']==8
-    tap('#undo');tap('#undo')
-    assert state()['sp']==3 and a.locator('#go').is_disabled()
-    use('knight',1)
-    tap('#go')
-    assert a.locator('#reset').is_disabled()
-    a.reload()
-    assert state()['round']==1 and state()['units'][-1]['hp']==38
+    tap('#deck')
+    assert a.locator('[data-do=swap]').count()==5
+    assert a.locator('[data-do=replace]').count()==15
+    do('swap',0);do('sub','0,shock')
+    do('replace',14);do('tab','beast');do('pick','meteor');do('apply')
+    assert state()['support'][0][0]=='shock' and state()['deck'][14]=='meteor'
+    tap('#spell');assert a.locator('[data-do=play]').count()==15
+    do('play','dawn');do('fund');do('cast','dawn')
+    assert state()['sp']==3 and state()['set'][0]['id']=='dawn' and not state()['grave'][0]
+    tap('[data-card=oracle]');assert not a.locator('[data-do=summon]').count()
+    tap('#close');tap('#undo');tap('#undo')
+    assert state()['sp']==5 and len(state()['deck'])==15
+    tap('[data-slot="1"]');do('play','oracle,1')
+    assert not a.locator('[data-do=summon]').count()
+    do('fund');do('summon','oracle,1')
+    assert state()['levels']['holy']==2 and state()['sp']==1
+    a.reload();assert state()['played']=='oracle'
+    step();snap('commands')
+    assert state()['queue'][0]==1
+    tap('[data-attack]');wait()
+    assert state()['round']==2 and state()['sp']==3
+    step();do('activate');wait()
+    assert state()['round']==3 and state()['sp']==7
+    tap('#setZone');do('play','dawn');do('cast','dawn');snap('prepared')
+    assert state()['sp']==6
+    step();assert state()['set'][1]['id']=='wind'
+    a.reload();assert state()['set'][0]['id']=='dawn' and state()['queue'][0]==1
+    tap('#go');a.locator('#reveal:not([hidden])').wait_for()
+    assert a.locator('#reveal .tile').count()==2
+    snap('reveal-both');wait()
+    assert state()['round']==4 and state()['set']==[None,None] and state()['sp']==11
+    assert state()['grave']==[['dawn'],['wind']]
+    tap('#note');assert '敵方' in a.locator('#content').inner_text()
+    tap('#close')
+    sample(7)
+    tap('[data-card=sprite]');do('fund');do('summon','sprite,1')
+    assert state()['sp']==1 and state()['levels']['beast']==2
+    tap('#meter');tap('#close')
+    tap('#map');assert a.locator('[data-do=stage]:disabled').count()==4
+    tap('#close')
     a.evaluate('navigator.serviceWorker.ready.then(()=>true)')
-    a.wait_for_function('!!navigator.serviceWorker.controller')
-    ctx.set_offline(True)
+    ctx.set_offline(True);a.reload()
+    assert a.locator('#ally .unit').count()==1
+    assert a.evaluate('caches.match(new URL("assets/legends.webp",location.href)).then(r=>!!r)')
+    ctx.set_offline(False)
+    print('Mobile controls, deck editor, skills, simultaneous reveal and offline checks OK',flush=True)
+    a.evaluate("""localStorage.removeItem('astral.campaign.v4');
+        localStorage.setItem('astral.campaign.v3',JSON.stringify({profile:{deck:['knight','mage','cleric','sprite'],best:{0:8},rate:3},state:{round:3,stage:1}}))""")
     a.reload()
-    assert a.locator('#go').is_enabled() and state()['sp']==0
-    assert a.evaluate('Promise.all(["assets/cards.webp","assets/empires.webp","assets/sky.webp"].map(async name=>{let im=new Image();im.src=name;await im.decode();return im.width>0})).then(xs=>xs.every(Boolean))')
-    print('Offline reload, undo, deck, audio, move, interruption: OK',flush=True)
+    assert len(state()['deck'])==15 and state()['stage']==1 and state()['round']==1 and read()['profile']['best']['0']==8
+    tap('#map');do('stage',0);do('start',0)
+    sample(0)
+    # Shorten only presentation delays. Play a complete stage using on-screen buttons.
+    a.evaluate('''const realTimer=window.setTimeout;window.setTimeout=(f,t,...args)=>realTimer(f,Math.min(t,8),...args)''')
+    revived=False
+    while not state()['result'] and state()['round']<=30:
+        for v in state()['closed']:
+            if v['side'] or not state()['sp'] or v['id'] not in state()['deck']: continue
+            before=state()
+            tap(f'[data-closed="{v["uid"]}"]');snap('reviving');do('revive')
+            assert state()['sp']==before['sp']-1 and len(state()['deck'])==len(before['deck'])-1
+            revived=True
+        move=a.evaluate("""()=>{
+          const G=window.Astral,s=JSON.parse(localStorage.getItem('astral.campaign.v4')).state;
+          const id=s.deck.find(id=>!G.blocked(s,id)&&G.quote(s,id).cost<=s.sp);
+          if(!id)return null;
+          return [id,G.quote(s,id).fee,!!G.cards[id].spell,(G.cards[id].range<2?[1,0,2,3,4,5,6,7,8]:[4,3,5,7,6,8,0,1,2]).find(i=>G.vacant(s,0,i))];
+        }""")
+        if move:
+            id,fee,spell,cell=move
+            tap(f'[data-card="{id}"]')
+            if fee: do('fund')
+            if spell: do('cast')
+            else: do('summon',f'{id},{cell}')
+        if not state()['result']: step()
+        if state()['queue']:step()
+    assert state()['result']=='win' and read()['profile']['best']['0']>0,state()
+    do('start',1);assert state()['stage']==1 and len(state()['deck'])==15
     check()
-    for stage in range(5):
-        assert state()['stage']==stage
-        while not state()['result']:
-            s=state()
-            r=s['round']
-            assert r<20
-            if stage==4 and r==1:snap('boss')
-            team=['knight','cleric','sprite','mage']
-            id=team[(r-1)%4]
-            first={'knight':[1,0,2],'sprite':[4,3,5],'cleric':[7,6,8],'mage':[7,6,8]}[id]
-            occupied=[u['cell'] for u in s['units'] if u['side']==0]
-            if not (stage==0 and r==1) and s['sp']>=(3 if id in ['knight','mage'] else 2) and len(occupied)<9:
-                use(id,next(i for i in first+list(range(9)) if i not in occupied))
-            if r==3:
-                tap('#spell');tap('[data-value="ward"]')
-                if stage==4:snap('eclipse')
-            check()
-            tap('#go')
-            a.wait_for_function('!document.querySelector("#go").disabled',timeout=10000)
-            assert state()['round']==r+1 or state()['result']
-            if stage==2 and r==2:
-                expected=state();a.reload();assert expected==state()
-            check()
-        print(stage+1,state()['round'],state()['result'],read()['profile']['best'],flush=True)
-        assert state()['result']=='win'
-        if stage<4:tap('[data-do="start"][data-value="'+str(stage+1)+'"]')
-    snap('win')
-    tap('[data-do="map"]')
-    assert a.locator('#content button:disabled').count()==0
-    tap('[data-value="3"]');tap('[data-do="start"]')
-    use("sprite",0);tap('#go')
-    a.wait_for_function('!document.querySelector("#go").disabled')
-    assert state()['result']=='loss'
-    tap('[data-do="start"]')
-    assert state()['result']==None and state()['sp']==3
-    assert len(read()['profile']['best'])==5
-    tap('#log');tap('#close')
-    check()
-    print('Defeat, restart and best scores: OK',flush=True)
-    # A broken save should not prevent access to the first battle.
-    a.evaluate("localStorage.setItem('astral.campaign.v3','bad')")
-    a.reload()
-    assert state()['stage']==0 and a.locator('#go').is_disabled()
-    a.emulate_media(reduced_motion='reduce')
-    use('knight',1)
-    tap('#go')
-    a.wait_for_function('!document.querySelector("#go").disabled')
-    assert state()['round']==2
-    check()
-    print('Invalid save recovery and reduced motion: OK',flush=True)
+    print('Migration, win and next chapter OK. Revival played:',revived)
     b.close()

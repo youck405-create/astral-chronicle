@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b1327">
-  <meta name="description" content="星界編年史，星界爭霸篇，四大陣營的九宮格卡牌戰鬥。編排你的四張手牌，穿越星門，挑戰蝕日魔王。">
+  <meta name="description" content="星界編年史，星界爭霸篇，四大陣營的九宮格卡牌戰鬥。搭配 15 張主牌和 5 張支援，穿越星門，挑戰蝕日魔王。">
   <title>星界編年史｜Astral Chronicle</title>
   <link rel="icon" href="sigil.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=03">
+  <link rel="stylesheet" href="style.css?v=04">
   <link rel="preload" href="assets/cards.webp" as="image">
 </head>
 <body>
@@ -27,20 +27,20 @@
       <div><small id="stage"></small><h2 id="chapter"></h2></div>
       <button id="reset">重來</button>
     </section>
-    <div class="line enemy"><b id="opponent">敵方</b><span id="warning"></span></div>
+    <div class="line enemy"><b id="opponent">敵方</b><small id="foeSet"></small><span id="warning"></span></div>
     <section class="field enemy" id="enemy" aria-label="敵方陣容"></section>
     <section class="middle">
       <div class="track"><b id="round"></b><div id="order" aria-label="行動順序"></div></div>
       <div id="cue" role="status"></div>
     </section>
     <section class="field ally" id="ally" aria-label="我方陣容"></section>
-    <div class="line ally"><b id="army">我方</b><span id="note"></span></div>
+    <div class="line ally"><b id="army">我方</b><button id="note" aria-label="雙方支援順序"></button></div>
     <section class="tray">
       <div class="handbar">
-        <span id="sp"></span><span id="meter"></span>
-        <button id="deck">陣營編隊</button>
+        <span id="sp"></span><button id="meter" aria-label="分配陣營影響力"></button>
+        <button id="deck">組牌</button>
       </div>
-      <div id="hand" aria-label="召喚手牌"></div>
+      <div class="rack"><button id="setZone" aria-label="魔法 SET 區"></button><div id="hand" aria-label="主牌，橫向滑動選牌"></div></div>
       <div class="actions">
         <button id="undo" aria-label="撤銷上一步"></button>
         <button id="spell"></button>
@@ -48,14 +48,14 @@
       </div>
     </section>
   </main>
-  <dialog id="panel" aria-labelledby="heading">
+  <div id="reveal" hidden></div><dialog id="panel" aria-labelledby="heading">
     <div class="sheet">
       <div class="head"><h2 id="heading"></h2><button id="close" aria-label="關閉"></button></div>
       <div id="content"></div>
     </div>
   </dialog>
   <noscript>請啟用 JavaScript 來遊玩星界編年史。</noscript>
-  <script src="engine.js?v=03"></script>
-  <script src="game.js?v=03"></script>
+  <script src="engine.js?v=04"></script>
+  <script src="game.js?v=04"></script>
 </body>
 </html>

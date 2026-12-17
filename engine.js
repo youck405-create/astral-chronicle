@@ -2,9 +2,9 @@
   "use strict";
   const factions={
     holy:['神聖帝國','光','重甲守住前排，靠治療和補充 SP 穩定推進。'],
-    moon:['星月帝國','暗','每逢第 3 的倍數回合，星月升起，全體暗屬性攻擊 +6、AG +1。擅長死亡發動、利用墓地與干擾增援。'],
-    beast:['獸人部落','火','每擊倒一名敵人升一階，每階攻擊 +4，最多兩階。'],
-    crystal:['水晶議會','水','高速遠射。場上有議會成員時，可從「星術」連用兩張不同魔法卡。每張使議會全員本回合攻擊 +3。']
+    moon:['星月帝國','暗','每 3 回合，星月升起，全體暗屬性攻擊 +6、AG +1。擅長死亡發動、利用墓地與干擾增援。'],
+    beast:['獸人部落','火','火影響力高於自身等級時升一階，每次擊倒敵人也升一階。每階攻擊 +4，最多兩階。'],
+    crystal:['水晶議會','水','施放魔法時水系攻擊 +3，連續回合施法時改為 +6，當回合有效。']
   };
   const cards={};
   function card(id,name,faction,cost,hp,atk,speed,range,armor,skill,text){
@@ -15,11 +15,11 @@
   card('knight','月影騎士','holy',3,38,10,5,1,3,'月盾','常駐防禦 3，每次受到攻擊減傷 3。');
   card('mage','風語術士','crystal',3,25,14,7,3,0,'風刃','對射程內其餘敵人各造成 4 點傷害。');
   card('cleric','晨曦祭司','holy',2,25,5,4,3,1,'晨光','攻擊前為損失生命最多的同伴回復 9 點，可治療自己。');
-  card('archer','夜羽弓手','moon',2,19,9,7,3,0,'狙擊','優先攻擊射程內最遠的一排。命中中、後排時傷害 +5。');
+  card('archer','夜羽弓手','moon',2,19,9,7,3,0,'狙擊','命中中、後排時傷害 +5。');
   card('lancer','緋龍槍姬','beast',3,32,12,6,2,0,'龍焰','目標生命剩一半以下時傷害 +10。');
-  card('slime','迷途史萊姆',null,0,30,6,4,1,0,'凝膠撞擊','優先攻擊最近一排生命最低的目標。');
+  card('slime','迷途史萊姆',null,0,30,6,4,1,0,'凝膠撞擊','隨機攻擊射程內一名對手。');
   card('imp','荒原小妖',null,0,24,7,7,2,0,'突刺','可隔著一排同伴攻擊。');
-  card('bat','星蝕蝙蝠',null,0,21,8,9,4,0,'夜襲','優先攻擊射程內最遠的一排。');
+  card('bat','星蝕蝙蝠',null,0,21,8,9,4,0,'夜襲','命中後排時攻擊 +3。');
   card('wolf','裂爪獸',null,0,32,9,5,1,0,'狂爪','自身生命剩一半以下時傷害 +5。');
   card('golem','幽光魔像',null,0,42,7,3,1,2,'岩甲','常駐防禦 2，每次受到攻擊減傷 2。');
   card('king','蝕日魔王',null,0,125,13,5,3,0,'日蝕','每 3 回合無視射程攻擊全體。生命剩一半以下時傷害 +4。');
@@ -31,9 +31,150 @@
   card('lion','赤鬃獅王','beast',3,35,14,5,1,1,'破陣','攻擊前排時傷害 +5。');
   card('fang','戰狼勇士','beast',2,24,10,7,1,0,'血戰','自身生命剩一半以下時攻擊 +8。');
   card('tide','潮汐賢者','crystal',3,24,11,8,4,0,'潮汐推移','登場回合命中後，將非魔王目標推至同列後一個空格。');
-  card('sage','晶律學士','crystal',2,19,8,8,4,0,'魔法連鎖','本回合使用兩張魔法卡時，額外攻擊 +6。');
-  card('frost','霜晶使者','crystal',2,24,10,9,3,2,'凝霜','命中的目標下回合 AG −3。');
-  const heroes=Object.keys(cards).filter(k=>cards[k].cost);
+  card('sage','晶律學士','crystal',2,23,9,8,4,0,'魔法連鎖','連續回合施放魔法卡時，額外攻擊 +6。');
+  card('frost','霜晶使者','crystal',2,27,10,9,3,2,'凝霜','命中的目標下回合 AG −3。');
+  card('owl','時輪機鴞','free',1,14,5,8,3,0,'精密校準','我方有其他角色時攻擊 +2。');
+  card('mech','鋼鐵衛兵','free',2,29,7,4,1,2,'合金裝甲','常駐防禦 2。');
+  card('gun','魔導龍砲','free',3,22,15,3,4,0,'遠程砲擊','位於後排時攻擊 +5。');
+  card('whale','異界星鯨','free',4,42,13,5,3,1,'星海共鳴','攻擊增加四方影響力總和，最多 +6。');
+  card('twilight','日月聖騎','dual',3,36,12,5,1,2,'暮光壁壘','星月升起時防禦再 +3。');
+  card('phoenix','焰翼騎士','dual',3,33,13,6,2,1,'鳳炎','每次升階使防禦 +1。');
+  card('aurora','極光聖使','dual',3,27,10,8,3,1,'光晶庇護','同排其他同伴防禦 +2，不重疊。');
+  card('fiend','冥火戰獸','dual',4,36,16,6,1,1,'噬魂','我方墓地每張牌使攻擊 +2，最多 +8。');
+  card('veil','幽晶魔女','dual',3,25,13,8,4,0,'夜潮','星月升起時命中後排額外傷害 +8。');
+  card('wyrm','霜焰龍槍','dual',4,32,15,8,3,1,'冰焰連攜','每次施放魔法卡，本回合額外攻擊 +2。');
+  card('titan','日輪巨神','holy',5,61,21,4,3,3,'天軍','光系全員攻擊 +4，不疊加。');
+  card('judge','天秤裁決官','holy',3,27,10,7,3,1,'因果律','敵軍全體攻擊 −4、AG −1，不疊加。');
+  card('duchess','銀夜公女','moon',3,23,9,7,3,0,'夜廷','暗系全員攻擊 +3、AG +1，不疊加。');
+  card('lycan','噬月狼衛','moon',2,29,9,5,1,1,'月化','星月升起時額外攻擊 +9、防禦 +3、AG +2。');
+  card('doll','魔偶少女','moon',3,22,9,7,3,0,'共鳴迴路','魔偶少女與複製體攻擊 +4，不疊加。');
+  card('chief','赤旗傭兵王','beast',3,38,10,5,1,1,'戰旗','火系全員攻擊 +3，不疊加。');
+  card('raider','荒原獵首','beast',3,23,8,8,2,0,'疾行','火系全員 AG +1，不疊加。');
+  card('cap','赤蕈巨靈','beast',3,57,3,3,1,1,'厚土','攻擊增加目前 HP 的四分之一，無條件捨去。');
+  card('cavalier','蒼晶騎士','crystal',3,26,14,8,2,0,'晶鋒陣','水系全員 AG +1，依在場水系人數 1／2／3 以上，攻擊 +3／5／7。不疊加。');
+  card('admiral','冥航提督','crystal',4,35,14,7,4,0,'逆風','敵軍全體 AG −2，不疊加。');
+  const magic={};
+  function spell(id,name,faction,cost,text,aim='all'){
+    magic[id]=cards[id]={id,name,faction,cost,text,aim,skill:'魔法',spell:true,
+      art:42+Object.keys(magic).length,colors:[faction],need:{[faction]:cost}};
+  }
+  spell('dawn','晨曦禱歌','holy',1,'我方全體回復 10 HP，獲得 3 SP。');
+  spell('verdict','天秤裁決','holy',4,'指定敵方一格，將該格的非魔王單位直接送入墓地。','foe');
+  spell('night','永夜帷幕','moon',2,'含本回合，固定星月升起 3 回合。');
+  spell('rebirth','靈芯重啟','moon',2,'選擇墓地一名可復活單位，於原位滿血復活。需空位，不重複開場。','grave');
+  spell('meteor','隕火','beast',2,'指定一名敵人，造成 24 點穿透傷害。','foe');
+  spell('blaze','烈刃戰歌','beast',2,'本回合全軍攻擊 +8，場上火系單位永久升一階，最多兩階。');
+  spell('return','潮汐回溯','crystal',2,'將一名非魔王敵人送回敵方牌庫底，不觸發死亡。','foe');
+  spell('stop','零度時停','crystal',3,'場上敵軍本回合與下回合停止行動，魔王僅停本回合。');
+  spell('break','星晶分解','crystal',2,'將一名 HP 不足或等於 20 的非魔王敵人直接送入墓地，回復 1 SP。','foe');
+  spell('wind','流風','crystal',1,'本回合我軍 AG +3、敵軍 AG −3。');
+  const supports={
+    supply:['星泉','回復 3 SP。','dawn'],
+    bastion:['神佑','全軍永久防禦 +2。','marshal'],
+    pulse:['續命','全軍回復 14 HP。','rebirth'],
+    flame:['怒焰','全軍永久攻擊 +5。','blaze'],
+    drain:['蝕月','對方失去 2 SP。','night'],
+    slow:['霜縛','在場敵人永久 AG −3。','stop'],
+    rush:['疾風','全軍永久 AG +2。','wind'],
+    shock:['星墜','對所有在場敵人造成 7 點穿透傷害。','meteor']
+  };
+  const presets=[];
+  function preset(name,desc,list,support='supply bastion pulse flame shock'){
+    const core=list.split(' ');
+    presets.push({name,desc,deck:Array.from({length:15},(_,i)=>core[i%core.length]),support:support.split(' ')});
+  }
+  preset('曙光軍團','司令先補 SP，軍團長守前線，巨神強化全軍。','oracle marshal cleric dawn knight titan aurora');
+  preset('天秤遠征軍','裁決官壓低敵軍能力，點格送墓，蓄力召喚巨神。','oracle judge verdict dawn titan marshal','supply slow drain bastion flame');
+  preset('銀月近衛','公女配合女巫，疊加速度與攻擊。','duchess witch archer spy reaper twilight','rush supply flame drain shock');
+  preset('蝕月狼群','以永夜帷幕或女巫主動技鎖夜，強化狼衛。','lycan night witch spy fiend reaper','supply rush drain flame shock');
+  preset('魔偶工坊','魔偶少女呼叫複製體，靈芯重啟讓倒下的同伴歸隊。','doll rebirth reaper witch mech archer','supply pulse bastion rush flame');
+  preset('紅月夜宴','銀夜公女犧牲 LP 呼叫兩名侍衛，預先安排支援。','duchess night spy lycan reaper veil','flame rush supply pulse shock');
+  preset('赤旗傭兵團','靠火影響力、戰歌與傭兵王的主動技升階。','chief lion lancer blaze meteor phoenix','rush flame supply slow shock');
+  preset('荒原急襲','獵首一次帶兩名斥候，戰歌帶動全軍快攻。','raider sprite fang blaze meteor chief','flame rush pulse supply shock');
+  preset('熔岩蕈林','巨靈的 HP 越高，傷害越高。配合祭司治療。','cap fang cleric dawn blaze meteor','bastion pulse supply flame rush');
+  preset('蒼晶騎陣','晶騎士以零費指定攻擊集火，流風搶先手。','cavalier frost mage stop sage aurora wind','shock slow flame supply rush');
+  preset('幽海冥船','提督延遲敵軍，回溯送回牌庫，分解殘血敵人。','frost admiral return break tide sage','slow supply drain rush shock');
+  preset('凝時法陣','群體時停爭取兩回合，蓄力部署提督與霜焰龍槍。','sage stop mage admiral wyrm wind','supply slow rush bastion flame');
+  preset('異界旅團','無屬性英雄支援混色隊伍。英雄同名限一，死亡無法復活。','mech owl gun whale twilight phoenix veil fiend aurora wyrm','supply flame rush bastion pulse');
+  const validDeck=d=>Array.isArray(d)&&d.length===15&&d.every(id=>Object.hasOwn(cards,id)&&cards[id].cost&&d.filter(x=>x===id).length<=3)&&d.some(id=>!cards[id].spell);
+  const validSupport=d=>Array.isArray(d)&&d.length===5&&new Set(d).size===5&&d.every(id=>Object.hasOwn(supports,id));
+  const colors=Object.keys(factions);
+  const groups={...factions,
+    free:['無屬性','無','フィディエンス · Phidience。不屬於任何陣營，只付 SP。同名英雄在場限一，死亡直接入墓，不可復活。'],
+    dual:['混色卡','雙','兩個陣營都須達標，並同時享有兩種屬性的效果。']};
+  const requirements={
+    owl:{},mech:{},gun:{},whale:{},
+    twilight:{holy:2,moon:1},phoenix:{holy:1,beast:2},aurora:{holy:2,crystal:1},
+    fiend:{moon:2,beast:2},veil:{moon:1,crystal:2},wyrm:{beast:2,crystal:2}
+  };
+  const openings={
+    brood:['荒原突襲','最多特殊召喚兩名 12 HP 星火精靈衍生物，無開場。'],
+    clone:['鏡像','有空位時召喚一名 11 HP 魔偶複製體，無開場。'],
+    guard:['守陣','登場回合自身防禦 +2。'],
+    rally:['鼓舞','登場回合自身攻擊 +3。'],
+    rush:['先鋒','登場回合自身 AG +2。'],
+    repair:['修復','登場時為其餘同伴各回復 4 HP。'],
+    drain:['截流','登場時扣除敵方 1 SP。']
+  };
+  const reactions={
+    heal:['再生','回復自身 3 HP。'],
+    riposte:['反擊','對攻擊者造成 4 點穿透傷害。'],
+    slow:['冰縛','攻擊者下回合 AG −3。'],
+    drain:['蝕能','扣除敵方 1 SP。'],
+    charge:['蓄能','下回合自身攻擊 +5。']
+  };
+  const actions={
+    aim:['指定攻擊',0,'指定射程內一名敵人攻擊，計算防禦。'],
+    promote:['軍令',1,'在場火系單位各永久升一階，上限兩階。'],
+    lock:['鎖月',1,'立即進入夜晚，持續到下回合結束。'],
+    feast:['血宴',1,'特殊召喚至多兩名冥夜劍士衍生物，犧牲 1 LP 並觸發支援。衍生物下回合開始行動。'],
+    smash:['破甲斬',1,'對射程內指定敵人造成攻擊 +8 的穿透傷害。'],
+    mend:['聖療',1,'全體同伴各回復 12 HP。'],
+    volley:['星隕',2,'攻擊射程內所有敵人，傷害為攻擊 +4，計算防禦。'],
+    bind:['封鎖',2,'對射程內指定敵人造成攻擊等值的穿透傷害，封鎖其本回合尚未執行的行動。'],
+    burst:['超載',2,'對射程內指定敵人造成兩倍攻擊傷害，計算防禦。'],
+    focus:['補給',1,'行動時回復 3 SP。']
+  };
+  // Card traits retain their original text. Timed effects have separate triggers.
+  const timing={
+    titan:['guard','riposte','volley'],judge:['drain','heal','bind'],
+    duchess:['drain','charge','feast'],lycan:['rush','riposte','burst'],doll:['clone','drain','mend'],
+    chief:['guard','charge','promote'],raider:['brood','riposte','smash'],cap:['guard','heal','mend'],
+    cavalier:['rush','slow','aim'],admiral:['drain','charge','volley'],
+    sprite:['rush','charge','burst'], knight:['guard','riposte','smash'],
+    mage:['rush','slow','volley'], cleric:['repair','heal','mend'],
+    archer:['drain','charge','smash'], lancer:['rally','riposte','burst'],
+    marshal:['guard','heal','mend'], oracle:['repair','heal','focus'],
+    witch:['drain','drain','lock'], reaper:['guard','charge','smash'],
+    spy:['rush','drain','bind'], lion:['guard','riposte','burst'],
+    fang:['rally','charge','smash'], tide:['rush','slow','volley'],
+    sage:['rally','charge','focus'], frost:['guard','slow','bind'],
+    owl:['rush','charge','focus'], mech:['guard','riposte','smash'],
+    gun:['rally','charge','volley'], whale:['repair','heal','mend'],
+    twilight:['guard','drain','smash'], phoenix:['rally','heal','burst'],
+    aurora:['repair','slow','mend'], fiend:['drain','riposte','burst'],
+    veil:['rush','drain','bind'], wyrm:['rally','slow','volley']
+  };
+  for(const [id,skills] of Object.entries(timing)){
+    const c=cards[id];
+    c.need=requirements[id]||{[c.faction]:c.cost};
+    c.colors=colors.filter(k=>c.need[k]);
+    [c.open,c.react,c.active]=skills;
+  }
+  const belongs=(u,k)=>cards[u.id].colors?.includes(k);
+  const freshLevels=()=>Object.fromEntries(colors.map(k=>[k,0]));
+  const total=s=>colors.reduce((n,k)=>n+s.levels[k],0);
+  function quote(s,id){
+    const c=cards[id];
+    const gaps=colors.map(k=>[k,Math.max(0,(c.need[k]||0)-s.levels[k])]).filter(([,n])=>n);
+    const fee=gaps.reduce((sum,[,n])=>sum+n,0);
+    return {gaps,fee,cost:c.cost+fee,ready:!fee};
+  }
+  function invest(s,k,n=1){
+    if(s.queue||s.result||!colors.includes(k)||!Number.isInteger(n)||n<1||n>s.sp||s.levels[k]+n>5)return false;
+    s.sp-=n;s.levels[k]+=n;
+    return true;
+  }
   const stages=[
     {name:'星門試煉',story:'星門重開，四方爭奪通往王座的星鑰。神聖帝國築起盾牆，守軍卻在門下發現了魔物的足跡。',start:['slime','imp'],waves:{4:'bat'}},
     {name:'暮色林道',story:'獸人部落追著裂爪獸穿過林道。狼群頸上的黑晶，刻著一輪被吞沒的太陽。',start:['wolf','bat'],waves:{2:'imp',4:'wolf'}},
@@ -41,104 +182,253 @@
     {name:'月蝕要塞',story:'星月帝國的密探送來最後一枚星鑰。四方暫時休戰，合力擊退湧出要塞的魔物。',start:['wolf','imp','slime'],waves:{3:'bat',4:'golem',6:'wolf'}},
     {name:'蝕日王座',story:'蝕日魔王以星鑰為餌，引四方兵戎相見。趁星月升起時反攻，在日蝕中奪回星門。',start:['golem','king'],waves:{3:'imp',5:'bat',7:'wolf'}}
   ];
-  const tactics={
-    ward:['星幕','本回合全隊每次受到的攻擊傷害減少 6。'],
-    haste:['疾風','本回合全隊速度 +5、攻擊力 +4。'],
-    restore:['祈願','本回合開始時全隊回復 15 點生命。']
-  };
-  const magic={
-    shift:['移位','將一名非魔王敵人向後推一格，後方須為空格。'],
-    return:['反卻','將一名非魔王敵人送回手牌，最快下回合重新入場。不可指定最後一名敵人。'],
-    break:['分解','將回手的敵人送入墓地，阻止其再度入場。']
-  };
   const rows=['前排','中排','後排'];
   const cells=Array.from({length:9},(_,i)=>i);
   const row=cell=>Math.floor(cell/3);
   const info=u=>cards[u.id];
   const living=(s,side)=>s.units.filter(u=>u.side===side&&u.hp>0);
   const at=(s,side,cell)=>living(s,side).find(u=>u.cell===cell);
-  const vacant=(s,side,cell)=>cells.includes(cell)&&!at(s,side,cell);
-  const moon=s=>s.round%3===0;
-  const eclipse=s=>moon(s)&&living(s,1).some(u=>u.id==='king');
-  const wave=(s,round=s.round+1)=>stages[s.stage].waves[round];
-  const ready=s=>s.pending[0]||wave(s);
-  const hasCrystal=s=>living(s,0).some(u=>info(u).faction==='crystal');
+  const vacant=(s,side,cell)=>cells.includes(cell)&&!at(s,side,cell)&&!down(s,side,cell);
+  const moon=s=>s.round%3===0||s.night>=s.round;
+  const eclipse=s=>s.round%3===0&&living(s,1).some(u=>u.id==='king');
   function spawn(s,id,side,cell){
     const u={id,side,cell,uid:s.next++,hp:cards[id].hp,born:s.round,rank:0};
     s.units.push(u);
     return u;
   }
-  function start(stage=0){
-    const s={stage,round:1,sp:3,next:1,units:[],tactic:null,used:false,result:null,
-      enemySP:2,pending:[],grave:[[],[]],chain:[]};
-    stages[stage].start.forEach((id,i)=>spawn(s,id,1,[1,4,0][i]));
-    return s;
+  const pool=Object.keys(cards).filter(k=>cards[k].cost);
+  const heroes=pool.filter(k=>!cards[k].spell);
+  // Campaign monsters pay their level and build influence just like player units.
+  const beasts={slime:['crystal',1],imp:['beast',2],bat:['moon',2],wolf:['beast',2],golem:['holy',3],king:['moon',5]};
+  for(const [id,[k,n]] of Object.entries(beasts)){
+    cards[id].level=n;cards[id].need={[k]:n};
   }
-  function migrate(old){
-    if(!old||!Array.isArray(old.units)||old.grave)return old;
-    const s={...start(old.stage),...old,units:[]};
-    for(const u of old.units){
-      const {row:r,...rest}=u;
-      const cell=(r===0?[1,0,2]:[7,6,8]).concat([4,3,5]).find(i=>vacant(s,u.side,i));
-      s.units.push({...rest,cell,rank:0});
+  const enemyPacks=[
+    'slime slime wind imp slime wolf imp bat meteor wolf bat imp wolf bat meteor',
+    'wolf imp meteor wolf imp blaze bat wolf imp bat meteor bat slime slime slime',
+    'slime wind golem slime dawn golem imp slime bat golem dawn imp bat wolf wolf',
+    'bat wolf imp meteor bat imp wolf blaze bat imp wolf meteor golem golem slime',
+    'bat king imp meteor wolf bat imp blaze bat golem wolf imp golem wolf meteor'
+  ];
+  function start(stage=0,deck=presets[0].deck,support=presets[0].support){
+    if(!validDeck(deck)||!validSupport(support))throw Error('牌組需要 15 張主牌及 5 張支援');
+    return {stage,round:1,lpHit:[0,0],sp:5,levels:freshLevels(),next:1,units:[],result:null,
+      lp:[6,6],support:[support.slice(),['supply','slow','flame','pulse','shock']],
+      deck:deck.slice(),played:null,night:0,fallen:[],chain:0,spellRound:0,
+      enemySP:5,enemyLevels:freshLevels(),pending:enemyPacks[stage].split(' '),grave:[[],[]],
+      notes:[],closed:[],set:[null,null],queue:null};
+  }
+  const occupied=(s,side)=>living(s,side).length+s.closed.filter(u=>u.side===side).length;
+  const down=(s,side,cell)=>s.closed.find(u=>u.side===side&&u.cell===cell);
+  function revival(s,u){
+    const deck=u.side?s.pending:s.deck,sp=u.side?s.enemySP:s.sp;
+    if(s.result||s.queue||!s.closed.includes(u)||u.round>=s.round)return '尚未到復活階段';
+    if(!deck.includes(u.id))return '牌庫沒有同名牌';
+    if(sp<1)return '缺少 1 SP';
+    return '';
+  }
+  function revive(s,uid){
+    const u=s.closed.find(x=>x.uid===uid);
+    if(!u||revival(s,u))return false;
+    const deck=u.side?s.pending:s.deck;
+    deck.splice(deck.indexOf(u.id),1);
+    if(u.side)s.enemySP--;else s.sp--;
+    s.grave[u.side].push(u.id);
+    s.closed.splice(s.closed.indexOf(u),1);
+    const fresh=spawn(s,u.id,u.side,u.cell);
+    fresh.born=0;
+    return fresh;
+  }
+  function release(s,uid,emit=ev=>s.notes.push(ev.label)){
+    const u=s.closed.find(x=>x.uid===uid);
+    if(!u||s.result||s.queue||u.round>=s.round)return false;
+    s.closed.splice(s.closed.indexOf(u),1);
+    s.grave[u.side].push(u.id);
+    if(!u.side)s.fallen.push({id:u.id,cell:u.cell,uid:u.uid});
+    settle(s,emit,[[u.side,info(u).name+'退場']]);
+    return true;
+  }
+  function computer(s,emit){
+    for(const u of s.closed.slice()){
+      if(s.result)return;
+      if(!u.side||u.round>=s.round)continue;
+      if(revive(s,u.uid))emit({label:'敵方復活・'+info(u).name,changes:[],sync:true});
+      else release(s,u.uid,emit);
     }
-    return s;
+    if(s.result||!s.pending.length)return;
+    const id=s.pending[0],c=cards[id],level=c.cost||c.level;
+    if(!c.spell&&occupied(s,1)>=9)return;
+    const k=Object.keys(c.need)[0];
+    const n=Math.min(s.enemySP,Math.max(0,level-s.enemyLevels[k]));
+    s.enemyLevels[k]+=n;s.enemySP-=n;
+    if(s.enemySP<level)return;
+    s.pending.shift();s.enemySP-=level;
+    if(c.spell){
+      s.set[1]={id};
+      emit({label:'敵方設定魔法',changes:[],sync:true});
+    }else{
+      const places=c.range>1?[4,3,5,7,6,8,1,0,2]:[1,0,2,4,3,5,7,6,8];
+      spawn(s,id,1,places.find(k=>vacant(s,1,k)));
+      emit({label:'敵方召喚・'+c.name,changes:[],sync:true});
+    }
+  }
+  function blocked(s,id){
+    const c=cards[id];
+    if(s.result)return '戰鬥已結束';
+    if(s.queue)return '行動階段無法出牌';
+    if(s.played)return '本回合已出牌';
+    if(!s.deck.includes(id))return '牌庫已用完此牌';
+    if(c.faction==='free'&&has(s,id))return '同名英雄已在場';
+    if(!c.spell&&occupied(s,0)===9)return '九宮格已滿';
+    if(c.spell&&c.aim!=='all'&&!spellTargets(s,id).length)return '沒有符合條件的目標';
+    return '';
+  }
+  const canPlay=(s,id)=>!blocked(s,id)&&quote(s,id).ready&&s.sp>=cards[id].cost;
+  function pay(s,id){
+    s.sp-=cards[id].cost;
+    s.deck.splice(s.deck.indexOf(id),1);
+    s.played=id;
+  }
+  const gain=(s,n)=>{s.sp=Math.min(10,s.sp+n);};
+  const has=(s,id)=>living(s,0).some(u=>u.id===id);
+  function escort(s,id,n){
+    for(let i=0;i<n;i++){
+      const cell=[1,0,2,4,3,5,7,6,8].find(k=>vacant(s,0,k));
+      if(cell===undefined)break;
+      const u=spawn(s,id,0,cell);
+      u.token=true;
+      if(id==='doll')u.hp=11;
+      if(id==='sprite')u.hp=12;
+    }
   }
   function summon(s,id,cell){
-    if(s.result||!heroes.includes(id)||!vacant(s,0,cell)||s.sp<cards[id].cost)return false;
-    s.sp-=cards[id].cost;
-    return spawn(s,id,0,cell);
+    if(!heroes.includes(id)||!vacant(s,0,cell)||!canPlay(s,id))return false;
+    pay(s,id);
+    const u=spawn(s,id,0,cell);
+    u.opened=s.round;
+    if(info(u).open==='drain')s.enemySP=Math.max(0,s.enemySP-1);
+    if(info(u).open==='repair')for(const v of living(s,0))if(v!==u)v.hp=Math.min(info(v).hp,v.hp+4);
+    if(id==='raider')escort(s,'sprite',2);
+    if(id==='doll')escort(s,'doll',1);
+    return u;
+  }
+  const deploy=summon;
+  function spellTargets(s,id){
+    const c=magic[id];
+    if(c.aim==='grave')return s.fallen.filter(v=>vacant(s,0,v.cell));
+    if(c.aim==='all')return [true];
+    return living(s,1).filter(v=>id==='meteor'||(v.id!=='king'&&(id!=='break'||v.hp<=20)));
+  }
+  function setSpell(s,id,target){
+    if(!Object.hasOwn(magic,id)||!canPlay(s,id)||s.set[0])return false;
+    if(magic[id].aim!=='all'&&!spellTargets(s,id).some(u=>u.uid===target))return false;
+    pay(s,id);
+    s.set[0]={id,target};
+    return true;
+  }
+  // Both SETs read the same board. Commit HP changes together, then process deaths.
+  function reveal(s,emit){
+    if(!s.set.some(Boolean))return;
+    const labels=[],delta=new Map(),remove=[],effects=[];
+    function add(u,n){delta.set(u,(delta.get(u)||0)+n);}
+    for(const [side,entry] of s.set.entries()){
+      if(!entry)continue;
+      const {id,target}=entry,c=cards[id],allies=living(s,side),foes=living(s,1-side);
+      const v=side?foes.sort((a,b)=>a.hp-b.hp||a.cell-b.cell)[0]:spellTargets(s,id).find(u=>u.uid===target);
+      const missed=c.aim!=='all'&&!v;
+      labels.push((side?'敵・':'我・')+c.name+(missed?'（無目標）':''));
+      s.grave[side].push(id);
+      if(!side){s.chain=s.spellRound===s.round-1?s.chain+1:1;s.spellRound=s.round;}
+      if(missed)continue;
+      switch(id){
+        case 'dawn':
+          for(const u of allies)add(u,10);
+          if(side)s.enemySP+=3;else s.sp+=3;break;
+        case 'meteor':add(v,-24);break;
+        case 'wind':s.wind=s.round;s.windSide=side;break;
+        case 'blaze':
+          if(side)s.enemyBlaze=s.round;
+          else {s.blaze=s.round;for(const u of allies)rankUp(u,[]);}
+          break;
+        case 'verdict':case 'break':
+          v.banish=true;add(v,-1000);if(id==='break')s.sp++;break;
+        case 'night':s.night=s.round+2;break;
+        case 'rebirth':
+          effects.push(()=>{
+            s.fallen.splice(s.fallen.indexOf(v),1);
+            s.grave[0].splice(s.grave[0].indexOf(v.id),1);
+            spawn(s,v.id,0,v.cell).born=0;
+          });break;
+        case 'return':remove.push(v);break;
+        case 'stop':for(const u of foes)u.stop=s.round+(u.id==='king'?0:1);break;
+      }
+    }
+    if(s.set.every(e=>e?.id==='wind'))s.wind=0;
+    const shown=s.set.map(e=>e?.id||null);s.set=[null,null];
+    for(const v of remove){s.units.splice(s.units.indexOf(v),1);s.pending.push(v.id);delta.delete(v);}
+    for(const f of effects)f();
+    const changes=[];
+    for(const [v,n] of delta){
+      const before=v.hp;v.hp=Math.max(0,Math.min(info(v).hp,before+n));
+      changes.push({uid:v.uid,delta:v.hp-before});
+    }
+    emit({label:'開牌　'+labels.join(' ／ '),changes,shown});
+    settle(s,emit,[],s.round-1);
+  }
+  const fireRank=(s,u)=>Math.min(2,u.rank+Number(s.levels.beast>=info(u).cost+1));
+  const chain=s=>s.spellRound===s.round?s.chain:0;
+  function speed(s,u){
+    let ag=info(u).speed+(u.ag||0)+(s.wind===s.round?(u.side===s.windSide?3:-3):0);
+    if(u.side)ag-=Number(has(s,'judge'))+2*Number(has(s,'admiral'));
+    if(belongs(u,'moon'))ag+=Number(has(s,'duchess'))+(moon(s)?u.id==='lycan'?3:1:0);
+    if(belongs(u,'crystal')&&has(s,'cavalier'))ag++;
+    if(belongs(u,'beast')&&has(s,'raider'))ag++;
+    return Math.max(1,ag+(u.opened===s.round&&info(u).open==='rush'?2:0)-(u.frozen===s.round?3:0));
   }
   function move(s,uid,cell){
     const u=living(s,0).find(x=>x.uid===uid);
-    if(s.result||!u||!vacant(s,0,cell))return false;
+    if(s.queue||s.result||!u||!vacant(s,0,cell))return false;
+    if(u.plan)return false;
     u.cell=cell;
     return u;
   }
-  function tactic(s,id){
-    if(s.used||s.result||(id!==null&&!Object.hasOwn(tactics,id)))return false;
-    s.tactic=id;return true;
-  }
-  function spellTargets(s,key){
-    if(key==='break')return s.pending;
-    const enemy=living(s,1);
-    return enemy.filter(u=>u.id!=='king'&&(key==='return'?enemy.length>1:vacant(s,1,u.cell+3)));
-  }
-  function cast(s,key,target){
-    if(s.result||!hasCrystal(s)||s.sp<1||s.chain.length>=2||s.chain.includes(key)||!Object.hasOwn(magic,key))return false;
-    const options=spellTargets(s,key);
-    if(key==='break'){
-      if(!options[target])return false;
-      s.grave[1].push(s.pending.splice(target,1)[0]);
-    }else{
-      const u=options.find(u=>u.uid===target);
-      if(!u)return false;
-      if(key==='shift')u.cell+=3;
-      else {s.pending.unshift(u.id);s.units.splice(s.units.indexOf(u),1);}
-    }
-    s.sp--;s.chain.push(key);return true;
-  }
-  function speed(s,u){
-    return Math.max(1,info(u).speed+(!u.side&&s.tactic==='haste'?5:0)+
-      (moon(s)&&info(u).faction==='moon'?1:0)-(u.frozen===s.round?3:0));
-  }
   function attack(s,u){
     const c=info(u);
-    let value=c.atk+(!u.side&&s.tactic==='haste'?4:0);
-    if(c.faction==='moon'&&moon(s))value+=6;
-    if(c.faction==='beast')value+=u.rank*4;
-    if(c.faction==='crystal')value+=s.chain.length*3;
-    if(u.id==='sage'&&s.chain.length===2)value+=6;
+    let value=c.atk+(u.power||0)+((u.side?s.enemyBlaze:s.blaze)===s.round?8:0);
+    if(u.side&&has(s,'judge'))value-=4;
+    if(belongs(u,'moon')&&has(s,'duchess'))value+=3;
+    if(belongs(u,'holy')&&has(s,'titan'))value+=4;
+    if(belongs(u,'beast')&&has(s,'chief'))value+=3;
+    if(belongs(u,'crystal')&&has(s,'cavalier')){
+      const count=living(s,0).filter(v=>belongs(v,'crystal')).length;
+      value+=3+2*Math.min(2,count-1);
+    }
+    if(u.id==='lycan'&&moon(s))value+=9;
+    if(u.id==='cap')value+=Math.floor(u.hp/4);
+    if(u.id==='doll'&&living(s,0).some(v=>v.id==='doll'&&!v.token))value+=4;
+    if(u.opened===s.round&&c.open==='rally')value+=3;
+    if(u.charged===s.round)value+=5;
+    if(u.id==='owl'&&living(s,0).length>1)value+=2;
+    if(u.id==='gun'&&row(u.cell)===2)value+=5;
+    if(u.id==='whale')value+=Math.min(6,total(s));
+    if(u.id==='fiend')value+=Math.min(8,s.grave[0].length*2);
+    if(u.id==='wyrm')value+=Number(!!chain(s))*2;
+    if(belongs(u,'moon')&&moon(s))value+=6;
+    if(belongs(u,'beast'))value+=fireRank(s,u)*4;
+    if(belongs(u,'crystal'))value+=Math.min(2,chain(s))*3;
+    if(u.id==='sage'&&chain(s)>=2)value+=6;
     if(u.id==='witch')value+=Math.min(4,s.grave[0].length)*3;
-    if(u.id==='sprite'&&u.born===s.round)value+=5;
+    if(u.id==='sprite'&&u.opened===s.round)value+=5;
     if(u.hp*2<=c.hp)value+=({wolf:5,king:4,fang:8}[u.id]||0);
     return value;
   }
   function defense(s,u){
     const aura=row(u.cell)===0&&living(s,u.side).some(v=>v!==u&&v.id==='marshal'&&row(v.cell)===0);
-    return info(u).armor+(aura?2:0)+(!u.side&&s.tactic==='ward'?6:0);
+    const light=living(s,u.side).some(v=>v!==u&&v.id==='aurora'&&row(v.cell)===row(u.cell));
+    const bonus=(u.opened===s.round&&info(u).open==='guard'?2:0)+(u.id==='twilight'&&moon(s)?3:0)+(u.id==='phoenix'?fireRank(s,u):0);
+    return info(u).armor+bonus+(light?2:0)+(aura?2:0)+(u.def||0)+(u.id==='lycan'&&moon(s)?3:0);
   }
-  const order=s=>s.units.filter(u=>u.hp>0).sort((a,b)=>speed(s,b)-speed(s,a)||a.uid-b.uid);
+  const order=s=>s.queue?s.queue.map(uid=>s.units.find(v=>v.uid===uid)).filter(Boolean):s.units.filter(u=>u.hp>0).sort((a,b)=>speed(s,b)-speed(s,a)||a.uid-b.uid);
   // Range is spent on occupied horizontal rows, including allies ahead of the attacker.
   function targets(s,u){
     const enemies=living(s,1-u.side);
@@ -146,15 +436,86 @@
     const ranks=list=>[...new Set(list.map(x=>row(x.cell)))].sort((a,b)=>a-b);
     const inFront=ranks(living(s,u.side)).filter(r=>r<row(u.cell)).length;
     const reach=ranks(enemies).slice(0,Math.max(0,info(u).range-inFront));
-    const dir=['archer','bat'].includes(u.id)?-1:1;
-    return enemies.filter(v=>reach.includes(row(v.cell)))
-      .sort((a,b)=>dir*(row(a.cell)-row(b.cell))||a.hp-b.hp||a.uid-b.uid)
-      .slice(0,u.id==='mage'?9:1);
+    return enemies.filter(v=>reach.includes(row(v.cell)));
   }
-  function act(s,u){
+  const targeted=key=>['smash','bind','burst','aim'].includes(key);
+  const activeTargets=(s,u)=>targets(s,u);
+  function planSkill(s,uid,target=0){
+    const u=living(s,0).find(x=>x.uid===uid);
+    if(!u||s.result||u.plan)return false;
+    const key=info(u).active, cost=actions[key][1];
+    const available=activeTargets(s,u);
+    if((key==='feast'&&(s.lp[0]<=1||occupied(s,0)>=9))||cost>s.sp||(targeted(key)&&!available.some(x=>x.uid===target))||
+      (key==='volley'&&!available.length))return false;
+    u.plan={target};s.sp-=cost;
+    return true;
+  }
+  function refund(s,u){
+    if(!u.plan)return false;
+    s.sp+=actions[info(u).active][1];delete u.plan;
+    return true;
+  }
+  function rankUp(u,tags){
+    if(belongs(u,'beast')&&u.rank<2){u.rank++;tags.push('升階 '+u.rank);}
+  }
+  function activate(s,u,random){
+    const key=info(u).active,[name]=actions[key],changes=[],tags=['主動',name];
+    const pool=activeTargets(s,u);
+    const victims=targeted(key)?pool.filter(x=>x.uid===u.plan.target):pool;
+    if(((targeted(key)||key==='volley')&&!victims.length)||(key==='feast'&&(s.lp[0]<=1||occupied(s,0)>=9))){
+      refund(s,u);
+      return {...act(s,u,random),fallback:true};
+    }
+    delete u.plan;
+    if(key==='promote'){
+      for(const ally of living(s,0))rankUp(ally,[]);
+    }else if(key==='lock')s.night=Math.max(s.night,s.round+1);
+    else if(key==='feast'){
+      escort(s,'reaper',2);
+      return {actor:u.uid,label:'銀夜公女・血宴',changes,sacrifice:true};
+    }else if(key==='mend'){
+      for(const v of living(s,0)){
+        const delta=Math.min(info(v).hp-v.hp,12);
+        if(delta){v.hp+=delta;changes.push({uid:v.uid,delta});}
+      }
+    }else if(key==='focus'){
+      s.sp+=3;
+    }else{
+      const base=attack(s,u);
+      for(const v of victims){
+        const raw=key==='smash'?base+8:key==='bind'?base:(key==='burst'?base*2:key==='aim'?base:base+4)-defense(s,v);
+        const hit=Math.max(0,Math.min(v.hp,raw));
+        v.hp-=hit;changes.push({uid:v.uid,delta:-hit});
+        if(!v.hp)rankUp(u,tags);
+        else if(key==='bind')v.stun=s.round;
+      }
+    }
+    return {actor:u.uid,label:info(u).name+'・'+tags.join(' '),changes};
+  }
+  function react(s,v,source){
+    const key=info(v).react, changes=[],tags=[reactions[key][0]];
+    v.reacted=s.round;
+    if(key==='heal'){
+      const delta=Math.min(3,info(v).hp-v.hp);
+      v.hp+=delta;changes.push({uid:v.uid,delta});
+    }else if(key==='riposte'){
+      const hit=Math.min(4,source.hp);
+      source.hp-=hit;changes.push({uid:source.uid,delta:-hit});
+      if(!source.hp)rankUp(v,tags);
+    }else if(key==='slow')source.frozen=s.round+1;
+    else if(key==='drain')s.enemySP=Math.max(0,s.enemySP-1);
+    else if(key==='charge')v.charged=s.round+1;
+    return {trigger:v.uid,label:info(v).name+'・反應 '+tags.join(' '),changes};
+  }
+  function act(s,u,random){
     const c=info(u), changes=[], victims=targets(s,u), tags=[];
-    const gain=amount=>{s.sp=Math.min(10,s.sp+amount);};
-    if(u.stun===s.round)return {actor:u.uid,label:c.name+'・封影停動',changes};
+    const gain=amount=>{s.sp+=amount;};
+    if(u.stun===s.round||u.stop>=s.round)return {actor:u.uid,label:c.name+'・停動',changes};
+    if(victims.length&&!(u.id==='king'&&eclipse(s))){
+      const chosen=victims.splice(Math.floor(random()*victims.length),1)[0];
+      if(u.id!=='mage')victims.length=0;
+      victims.unshift(chosen);
+    }
     if(u.id==='cleric'){
       const missing=v=>info(v).hp-v.hp;
       const ally=living(s,0).sort((a,b)=>missing(b)-missing(a)||a.uid-b.uid)[0];
@@ -166,12 +527,14 @@
     if(u.id==='oracle'&&s.round%2===0){gain(1);tags.push('聖光供給');}
     if(!victims.length)tags.push('射程不足');
     if(u.id==='king'&&u.hp*2<=c.hp)tags.push('暴怒');
-    if((u.id==='sprite'&&u.born===s.round)||(u.id==='mage'&&victims.length>1)||
+    if((u.id==='sprite'&&u.opened===s.round)||(u.id==='mage'&&victims.length>1)||
        (u.id==='king'&&eclipse(s))||(u.id==='witch'&&s.grave[0].length)||
-       (u.id==='sage'&&s.chain.length===2)||(['wolf','fang'].includes(u.id)&&u.hp*2<=c.hp))tags.push(c.skill);
+       (u.id==='sage'&&chain(s)>=2)||(['wolf','fang'].includes(u.id)&&u.hp*2<=c.hp))tags.push(c.skill);
     let shifted=false;
     for(const [i,v] of victims.entries()){
       let damage=i&&u.id==='mage'?4:attack(s,u);
+      if(row(v.cell)===2&&u.id==='bat')damage+=3;
+      if(row(v.cell)===2&&u.id==='veil'&&moon(s))damage+=8;
       if(u.id==='lancer'&&v.hp*2<=info(v).hp){damage+=10;tags.push(c.skill);}
       if(u.id==='archer'&&row(v.cell)>0){damage+=5;tags.push(c.skill);}
       if(u.id==='lion'&&!row(v.cell)){damage+=5;tags.push(c.skill);}
@@ -181,7 +544,7 @@
       if(u.id==='spy'&&u.born===s.round&&hit){
         v.stun=s.round;s.enemySP=Math.max(0,s.enemySP-2);tags.push('封影');
       }
-      if(!v.hp&&c.faction==='beast'&&u.rank<2){u.rank++;tags.push('升階 '+u.rank);}
+      if(!v.hp)rankUp(u,tags);
       if(v.hp&&u.id==='frost'&&hit){v.frozen=s.round+1;tags.push(c.skill);}
       if(v.hp&&u.id==='tide'&&u.born===s.round&&v.id!=='king'&&vacant(s,1,v.cell+3)){
         v.cell+=3;shifted=true;tags.push(c.skill);
@@ -189,60 +552,118 @@
     }
     return {actor:u.uid,label:c.name+'・'+(tags.join('／')||'攻擊'),changes,shifted};
   }
-  function resolve(state){
-    if(state.result||!living(state,0).length)return null;
+  // A closed card reserves its square until its owner decides whether to revive it.
+  function settle(s,emit,losses=[],closedRound=s.round){
+    function collect(){
+      const dead=s.units.filter(u=>!u.hp);
+      s.units=s.units.filter(u=>u.hp>0);
+      for(const u of dead){
+        if(u.token)continue;
+        if(u.banish||info(u).faction==='free'){
+          s.grave[u.side].push(u.id);
+          losses.push([u.side,info(u).name+'入墓']);
+        }else{
+          s.closed.push({uid:u.uid,id:u.id,cell:u.cell,side:u.side,round:closedRound});
+        }
+        if(u.id==='reaper'){
+          const v=living(s,1).sort((a,b)=>a.hp-b.hp)[0],changes=[];
+          s.enemySP=Math.max(0,s.enemySP-2);
+          if(v){const hit=Math.min(12,v.hp);v.hp-=hit;changes.push({uid:v.uid,delta:-hit});}
+          emit({label:'冥夜劍士・死亡發動',changes});
+        }
+      }
+    }
+    do{collect();}while(s.units.some(u=>!u.hp));
+    while(losses.length&&!s.result){
+      const [side,why]=losses.shift(),i=6-s.lp[side], own=living(s,side),foes=living(s,1-side);
+      s.lp[side]--;s.lpHit[side]=s.round;
+      const key=s.support[side][i],changes=[];
+      let label=(side?'敵':'我')+'方 LP −1・';
+      if(!key){
+        s.result=side?'win':'loss';
+        emit({label:label+why,changes,lp:true});break;
+      }
+      label+='支援 '+(i+1)+' '+supports[key][0];
+      switch(key){
+        case 'supply':if(side)s.enemySP+=3;else gain(s,3);break;
+        case 'drain':if(side)s.sp=Math.max(0,s.sp-2);else s.enemySP=Math.max(0,s.enemySP-2);break;
+        case 'bastion':for(const u of own)u.def=(u.def||0)+2;break;
+        case 'flame':for(const u of own)u.power=(u.power||0)+5;break;
+        case 'rush':for(const u of own)u.ag=(u.ag||0)+2;break;
+        case 'slow':for(const u of foes)u.ag=(u.ag||0)-3;break;
+        case 'pulse':case 'shock':
+          for(const u of key==='pulse'?own:foes){
+            const delta=key==='pulse'?Math.min(14,info(u).hp-u.hp):-Math.min(7,u.hp);
+            u.hp+=delta;if(delta)changes.push({uid:u.uid,delta});
+          }break;
+      }
+      emit({label,changes,lp:true});
+      do{collect();}while(s.units.some(u=>!u.hp));
+    }
+  }
+  function advance(state,choice=null,random=Math.random,auto=false){
+    if(state.result)return null;
     const s=structuredClone(state),events=[];
-    function record(event){
+    function emit(event){
       const details=event.changes.map(({uid,delta})=>{
         const u=s.units.find(x=>x.uid===uid);
         return info(u).name+' '+(delta>0?'+':'')+delta+(u.hp?'':'（倒下）');
       });
       events.push({...event,log:event.label+'　'+details.join('、'),snapshot:structuredClone(s)});
-      const dead=s.units.filter(u=>!u.hp);
-      s.units=s.units.filter(u=>u.hp>0);
-      for(const u of dead)s.grave[u.side].push(u.id);
-      for(const u of dead.filter(v=>v.id==='reaper')){
-        const v=living(s,1).sort((a,b)=>a.hp-b.hp||a.uid-b.uid)[0];
-        if(!v)continue;
-        const hit=Math.min(v.hp,12);
-        v.hp-=hit;s.enemySP=Math.max(0,s.enemySP-2);
-        record({label:'冥夜劍士・死亡發動',changes:[{uid:v.uid,delta:-hit}]});
+    }
+    function record(event){
+      emit(event);
+      settle(s,emit,event.sacrifice?[[0,'夜宴獻祭']]:[]);
+    }
+    if(s.queue===null){
+      if(choice)return null;
+      for(const u of s.closed.slice())if(!u.side&&!s.result)release(s,u.uid,emit);
+      computer(s,emit);
+      // Fisher-Yates shuffle before stable speed sort gives uniform random ties.
+      const line=s.units.slice();
+      for(let i=line.length-1;i>0;i--){
+        const j=Math.floor(random()*(i+1));
+        [line[i],line[j]]=[line[j],line[i]];
+      }
+      s.queue=line.sort((a,b)=>speed(s,b)-speed(s,a)).map(u=>u.uid);
+    }
+    while(s.queue.length&&!s.result){
+      const u=s.units.find(v=>v.uid===s.queue[0]);
+      if(!u||!living(s,1-u.side).length){s.queue.shift();continue;}
+      if(!u.side&&u.stun!==s.round&&!(u.stop>=s.round)){
+        if(!choice&&!auto)return {state:s,events};
+        if(choice){
+          if(choice.uid!==u.uid||!['skill','attack'].includes(choice.type))return null;
+          if(choice.type==='skill'&&!planSkill(s,u.uid,choice.target))return null;
+          choice=null;
+        }
+      }
+      s.queue.shift();
+      const event=u.plan?activate(s,u,random):act(s,u,random);
+      record(event);
+      if(u.side)for(const hit of event.changes){
+        const v=s.units.find(x=>x.uid===hit.uid);
+        if(!s.result&&hit.delta<0&&v&&!v.side&&v.reacted!==s.round&&u.hp)record(react(s,v,u));
       }
     }
-    if(s.tactic){
-      s.used=true;
-      const changes=[];
-      if(s.tactic==='restore')for(const u of living(s,0)){
-        const delta=Math.min(info(u).hp-u.hp,15);
-        if(delta){u.hp+=delta;changes.push({uid:u.uid,delta});}
-      }
-      record({label:'星術・'+tactics[s.tactic][0],changes});
-    }
-    for(const u of order(s)){
-      if(!u.hp)continue;
-      record(act(s,u));
-      if(!living(s,1).length||!living(s,0).length){
-        s.result=living(s,0).length?'win':'loss';
-        break;
+    s.queue=null;
+    for(const side of [0,1]){
+      if(!s.result&&!occupied(s,side)&&s.lpHit[side]!==s.round&&
+        living(s,1-side).some(u=>!(u.stop>=s.round)&&u.stun!==s.round)){
+        settle(s,emit,[[side,'無人防守']]);
       }
     }
-    s.tactic=null;s.chain=[];
     if(!s.result){
-      s.round++;s.sp=Math.min(10,s.sp+2);s.enemySP=Math.min(3,s.enemySP+1);
-      const fresh=wave(s,s.round);
-      if(fresh)s.pending.push(fresh);
-      if(s.pending.length&&s.enemySP>=2&&living(s,1).length<9){
-        const id=s.pending.shift();
-        const places=cards[id].range>1?[4,3,5,7,6,8,1,0,2]:[1,0,2,4,3,5,7,6,8];
-        spawn(s,id,1,places.find(k=>vacant(s,1,k)));
-        s.enemySP-=2;
-        record({label:'增援・'+cards[id].name,changes:[]});
-      }
+      s.round++;s.played=null;s.sp+=2;s.enemySP+=2;
+      reveal(s,emit);
     }
     return {state:s,events};
   }
-  const api={cards,heroes,factions,stages,tactics,magic,rows,cells,row,info,living,at,vacant,start,migrate,summon,move,
-    tactic,hasCrystal,cast,spellTargets,speed,attack,defense,order,moon,eclipse,wave,ready,targets,resolve};
+  const resolve=(s,random=Math.random)=>advance(s,null,random,true);
+  const api={cards,heroes,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
+    factions,groups,colors,openings,reactions,actions,quote,total,invest,deploy,advance,revive,release,revival,down,occupied,
+    activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,move,
+    setSpell,spellTargets,speed,attack,defense,order,moon,eclipse,targets,resolve};
   if(typeof module!=='undefined')module.exports=api;
   else root.Astral=api;
 })(globalThis);

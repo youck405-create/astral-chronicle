@@ -20,50 +20,61 @@
   for(const id of ['log','help','map','reset','deck','undo','close']) $(id).insertAdjacentHTML('afterbegin',icon(id));
   function art(id) {
     const index=G.cards[id].art, extra=index>=12;
-    const n=extra?index-12:index, cols=extra?5:4, gap=extra?100:50;
-    return '<span aria-hidden="true" class="art'+(extra?' extra':'')+'" style="--x:'+n%cols*100/(cols-1)+'%;--y:'+Math.floor(n/cols)*gap+'%"></span>';
+    const n=index>=42?index-42:index>=32?index-32:index>=22?index-22:extra?index-12:index, cols=extra?5:4, gap=extra?100:50;
+    return '<span aria-hidden="true" class="art'+(index>=42?' extra arcana':index>=32?' extra legends':index>=22?' extra conflux':extra?' extra':'')+'" style="--x:'+n%cols*100/(cols-1)+'%;--y:'+Math.floor(n/cols)*gap+'%"></span>';
   }
   const faction=id=>G.cards[id].faction||'neutral';
   function crest(id){
-    const key=faction(id), f=G.factions[key];
-    return f?'<span class="crest '+key+'">'+f[1]+'</span>':'';
+    const c=G.cards[id];
+    return c.cost?'<span class="crests">'+(c.colors.length?c.colors:['free']).map(k=>'<span class="crest '+k+'">'+G.groups[k][1]+'</span>').join('')+'</span>':'';
   }
   const mini=id=>'<span class="mini">'+art(id)+'</span>';
   const pad=n=>String(n).padStart(2,'0');
-  const key='astral.campaign.v3';
-  let tab='holy';
-  let profile={deck:['knight','archer','sprite','mage'],best:{},rate:1,sound:false}, state=G.start(), history=[], logs=[];
-  let busy=false, persistent=true, audio, modal='', draft, saved=false;
-  const validDeck=deck=>Array.isArray(deck)&&deck.length===4&&new Set(deck).size===4&&deck.every(id=>G.heroes.includes(id));
-  function valid(s) {
-    return s && Number.isInteger(s.stage) && G.stages[s.stage] && Number.isSafeInteger(s.round) && s.round>0 &&
-      Number.isInteger(s.sp) && s.sp>=0 && s.sp<=10 && Number.isSafeInteger(s.next) && s.next>0 && typeof s.used==='boolean' &&
-      [null,'win','loss'].includes(s.result) && (s.tactic===null || Object.hasOwn(G.tactics,s.tactic)) &&
-      Array.isArray(s.units) && Array.isArray(s.chain)&&s.chain.length<=2&&s.chain.every(k=>Object.hasOwn(G.magic,k))&&
-      Array.isArray(s.grave)&&s.grave.length===2&&s.grave.every(g=>Array.isArray(g)&&g.every(id=>Object.hasOwn(G.cards,id)))&&
-      Array.isArray(s.pending)&&s.pending.every(k=>Object.hasOwn(G.cards,k)&&!G.cards[k].cost)&&
-      Number.isInteger(s.enemySP)&&s.enemySP>=0&&s.enemySP<=3&&s.units.length<=18 && s.units.every(u=>u && Object.hasOwn(G.cards,u.id) &&
-      [0,1].includes(u.side) && G.cells.includes(u.cell)&&Number.isInteger(u.rank)&&u.rank>=0&&u.rank<=2 && Number.isSafeInteger(u.uid) && u.uid>0 && u.uid<s.next &&
-      Number.isInteger(u.hp) && u.hp>0 && u.hp<=G.info(u).hp) &&
-      new Set(s.units.map(u=>u.uid)).size===s.units.length &&
-      new Set(s.units.map(u=>u.cell+9*u.side)).size===s.units.length &&
-      (s.result==='win' ? !G.living(s,1).length && G.living(s,0).length>0 :
-        G.living(s,1).length>0 && (s.result==='loss' ? !G.living(s,0).length : s.round===1 || G.living(s,0).length>0));
+  const key='astral.campaign.v4';
+  const first=G.presets[0];
+  let profile={deck:first.deck.slice(),support:first.support.slice(),best:{},rate:1,sound:false};
+  let state=G.start(),history=[],logs=[],tab='holy',draft,backup,focusSlot,chosen=-1;
+  let busy=false,persistent=true,audio,modal='',saved=false,migrated=false;
+  function valid(s){
+    return s&&G.stages[s.stage]&&Number.isInteger(s.stage)&&Number.isSafeInteger(s.round)&&s.round>=1&&
+      G.colors.every(k=>Number.isInteger(s.levels?.[k])&&s.levels[k]>=0&&s.levels[k]<=5)&&
+      Number.isInteger(s.sp)&&s.sp>=0&&Array.isArray(s.closed)&&s.closed.every(v=>Object.hasOwn(G.cards,v.id)&&G.cells.includes(v.cell)&&[0,1].includes(v.side)&&Number.isSafeInteger(v.uid)&&Number.isInteger(v.round))&&Number.isSafeInteger(s.next)&&s.next>0&&
+      [null,'win','loss'].includes(s.result)&&(!s.played||G.pool.includes(s.played))&&
+      Array.isArray(s.deck)&&s.deck.length<=15&&s.deck.every(id=>G.pool.includes(id))&&
+      s.support?.length===2&&s.support.every(G.validSupport)&&s.lp?.length===2&&s.lp.every(x=>Number.isInteger(x)&&x>=0&&x<=6)&&
+      Array.isArray(s.lpHit)&&s.lpHit.length===2&&Array.isArray(s.grave)&&s.grave.length===2&&s.grave.every(g=>Array.isArray(g)&&g.every(id=>Object.hasOwn(G.cards,id)))&&
+      Array.isArray(s.pending)&&s.pending.every(id=>Object.hasOwn(G.cards,id)&&(!G.cards[id].cost||G.cards[id].spell))&&
+      s.enemyLevels&&G.colors.every(k=>Number.isInteger(s.enemyLevels[k]))&&
+      s.set?.length===2&&s.set.every(e=>!e||Object.hasOwn(G.magic,e.id))&&
+      (s.queue===null||Array.isArray(s.queue)&&s.queue.every(Number.isInteger)&&s.units.some(u=>!u.side&&u.uid===s.queue[0]))&&
+      Array.isArray(s.fallen)&&s.fallen.every(v=>G.heroes.includes(v.id)&&G.cards[v.id].faction!=='free'&&G.cells.includes(v.cell)&&Number.isInteger(v.uid))&&
+      Number.isInteger(s.enemySP)&&s.enemySP>=0&&Array.isArray(s.units)&&s.units.length<=18&&s.units.every(u=>u&&Object.hasOwn(G.cards,u.id)&&
+      !G.info(u).spell&&[0,1].includes(u.side)&&Boolean(u.side)!==Boolean(G.info(u).cost)&&
+      (!u.plan||(!u.side&&Number.isInteger(u.plan.target)))&&G.cells.includes(u.cell)&&Number.isInteger(u.rank)&&u.rank>=0&&u.rank<=2&&Number.isSafeInteger(u.uid)&&u.uid>0&&u.uid<s.next&&
+      Number.isInteger(u.hp)&&u.hp>0&&u.hp<=G.info(u).hp)&&
+      new Set(s.units.map(u=>u.uid)).size===s.units.length&&new Set([...s.units,...s.closed].map(u=>u.cell+9*u.side)).size===s.units.length+s.closed.length;
   }
-  try {
-    const data=JSON.parse(localStorage.getItem(key)||localStorage.getItem('astral.campaign.v2'));
-    if(data?.state)data.state=G.migrate(data.state);
-    if(data && validDeck(data.profile?.deck) && valid(data.state)) {
-      profile.deck=data.profile.deck;
-      profile.sound=data.profile.sound===true;
-      if([1,2,3].includes(data.profile.rate)) profile.rate=data.profile.rate;
-      G.stages.forEach((_,i)=>{const r=data.profile.best?.[i];if(Number.isSafeInteger(r)&&r>0)profile.best[i]=r;});
-      state=data.state;
-      if(Array.isArray(data.logs)) logs=data.logs.filter(x=>Number.isSafeInteger(x?.round)&&typeof x.text==='string').slice(-120);
-      if(Array.isArray(data.history)) history=data.history.map(x=>({...x,state:G.migrate(x?.state)})).filter(x=>valid(x?.state)&&!x.state.result&&x.length>=0&&x.state.stage===state.stage&&x.state.round===state.round&&Number.isInteger(x.length)).slice(-30);
-      saved=state.round>1 || state.units.some(u=>!u.side);
+  try{
+    const data=JSON.parse(localStorage.getItem(key)||localStorage.getItem('astral.campaign.v3')||localStorage.getItem('astral.campaign.v2'));
+    if(data?.profile){
+      const p=data.profile;
+      profile.sound=p.sound===true;
+      if([1,2,3].includes(p.rate))profile.rate=p.rate;
+      G.stages.forEach((_,i)=>{const r=p.best?.[i];if(Number.isSafeInteger(r)&&r>0)profile.best[i]=r;});
+      if(G.validDeck(p.deck)&&G.validSupport(p.support)&&valid(data.state)){
+        profile.deck=p.deck;profile.support=p.support;state=data.state;
+        if(Array.isArray(data.logs))logs=data.logs.filter(x=>Number.isSafeInteger(x?.round)&&typeof x.text==='string').slice(-120);
+        if(Array.isArray(data.history))history=data.history.filter(x=>valid(x?.state)&&!x.state.result&&x.length>=0&&x.state.stage===state.stage&&x.state.round===state.round&&Number.isInteger(x.length)).slice(-30);
+        saved=state.round>1||state.played||history.length||state.queue;
+      }else if(Array.isArray(p.deck)&&p.deck.length===4&&p.deck.every(id=>G.heroes.includes(id))){
+        const expanded=[...p.deck,...first.deck].slice(0,15);
+        if(G.validDeck(expanded))profile.deck=expanded;
+        const stage=data.state?.stage;
+        state=G.start(Number.isInteger(stage)&&G.stages[stage]?stage:0,profile.deck,profile.support);
+        migrated=true;
+      }
     }
-  } catch { /* A fresh game remains playable if storage is blocked. */ }
+  }catch{/* Keep a playable default if storage is unavailable. */}
   function save() {
     try { localStorage.setItem(key,JSON.stringify({profile,state,logs,history})); }
     catch { persistent=false; }
@@ -90,13 +101,13 @@
     $('sound').setAttribute('aria-pressed',profile.sound);
   }
   function unit(s,u) {
-    const c=G.info(u), pos=u.cell+1, rank=u.rank?' ↑'+u.rank:'';
+    const c=G.info(u), pos=u.cell+1, tier=c.colors?.includes('beast')?G.fireRank(s,u):0,rank=u.stop>=s.round?'停 '+(u.stop-s.round+1):u.token?'衍生':tier?'↑'+tier:'';
     const label=c.name+'，'+G.rows[G.row(u.cell)]+'第 '+pos+' 格，生命 '+u.hp+'，速度 '+G.speed(s,u);
-    return '<button class="unit '+faction(u.id)+'" '+(u.id==='king'?'data-king ':'')+'data-unit="'+u.uid+'" data-pos="'+pos+'" aria-label="'+label+'">'+
+    return '<button class="unit '+faction(u.id)+(s.queue?.[0]===u.uid?' current':'')+'" '+(u.id==='king'?'data-king ':'')+'data-unit="'+u.uid+'" data-pos="'+pos+'" aria-label="'+label+'">'+
       '<span class="face">'+art(u.id)+'</span><span class="tag">'+pos+'</span>'+
       '<span class="name">'+c.name+'</span><span class="life">'+u.hp+' / '+c.hp+'</span>'+
       '<span class="hp"><i style="width:'+100*u.hp/c.hp+'%"></i></span>'+
-      (rank?'<span class="rank">'+rank+'</span>':'')+'</button>';
+      (u.plan?'<span class="rank scheduled">技</span>':rank?'<span class="rank">'+rank+'</span>':'')+'</button>';
   }
   function field(s,side) {
     const root=$(side?'enemy':'ally');
@@ -104,8 +115,10 @@
     root.innerHTML=positions.map(cell=>{
       const u=G.at(s,side,cell);
       if(u)return unit(s,u);
+      const v=G.down(s,side,cell);
+      if(v)return '<button class="closed" data-closed="'+v.uid+'">'+art(v.id)+'<span>'+G.info(v).name+'</span><b>'+(!side&&!G.revival(s,v)?'復活 1 SP':'蓋牌')+'</b></button>';
       const label=G.rows[G.row(cell)]+' '+(cell+1);
-      if(side||s.result)return '<span class="slot vacant" data-pos="'+(cell+1)+'">'+label+'</span>';
+      if(side||s.result||s.queue)return '<span class="slot vacant" data-pos="'+(cell+1)+'">'+label+'</span>';
       return '<button class="slot" data-slot="'+cell+'" data-pos="'+(cell+1)+'" aria-label="召喚至'+label+'">'+icon('plus')+label+'</button>';
     }).join('');
   }
@@ -114,38 +127,80 @@
     $('order').innerHTML=order.map(u=>'<button class="token '+(u.side?'enemy':'ally')+'" data-unit="'+u.uid+'" aria-label="'+G.info(u).name+' 速度 '+G.speed(s,u)+'">'+art(u.id)+'<b>'+G.speed(s,u)+'</b></button>').join('');
   }
   function cue(text) { $('cue').textContent=text; }
-  function render(message) {
-    const s=state, stage=G.stages[s.stage], wave=G.ready(s);
+  function status(s){
+    $('opponent').textContent='敵 '+s.lp[1]+' LP ・ '+s.enemySP+' SP';
+    $('army').textContent='我 '+s.lp[0]+' LP'+(G.moon(s)?' ・ 星月升起':'');
+    $('army').classList.toggle('night',G.moon(s));
+    $('note').innerHTML='支援 '+s.support[0].map((k,i)=>'<i class="'+(i<6-s.lp[0]?'spent':i===6-s.lp[0]?'next':'')+'">'+G.supports[k][0]+'</i>').join('');
+    $('sp').textContent='SP '+s.sp;zones(s);
+  }
+  function zones(s){
+    $('foeSet').textContent=s.set[1]?'SET ◆':'SET ◇';
+    $('foeSet').classList.toggle('loaded',!!s.set[1]);
+    const id=s.set[0]?.id;
+    $('setZone').innerHTML=id?art(id)+'<b>SET</b><span>'+G.cards[id].name+'</span>':'<b>SET</b>'+icon('spell')+'<span>魔法區</span>';
+    $('setZone').classList.toggle('loaded',!!id);
+    $('setZone').disabled=busy||!!s.result;
+  }
+  function zoneInfo(){
+    const entry=state.set[0];
+    if(entry){
+      const c=G.cards[entry.id],v=[...state.units,...state.fallen].find(u=>u.uid===entry.target);
+      show('set','SET ・ '+c.name,'<p>'+c.text+'</p><p class="desc">'+(v?'指定 '+G.info(v).name+'（'+(v.cell+1)+' 格）。':'')+'換回合時自動翻開。指定目標失效時不會轉移到其他單位。</p>');
+    }else{
+      const list=state.deck.filter(id=>G.magic[id]);
+      show('set','魔法 SET 區','<p>設定時支付 SP，占本回合出牌次數。雙方行動完畢後，在換回合時同時翻開，效果從新回合開始。</p>'+
+        (list.length?'<div class="grid5">'+list.map((id,i)=>compact(id,i)).join('')+'</div>':'<p class="desc">牌庫內沒有魔法卡。</p>'));
+    }
+  }
+  function downInfo(uid){
+    const v=state.closed.find(u=>u.uid===uid);
+    if(!v)return;
+    const count=(v.side?state.pending:state.deck).filter(id=>id===v.id).length;
+    const reason=G.revival(state,v);
+    let html='<p>第 '+(v.cell+1)+' 格 ・ HP 0 ・ 同名牌剩 '+count+' 張</p>';
+    if(!v.side&&!state.result&&!state.queue&&v.round<state.round){
+      html+='<p class="desc">消耗 1 SP 和一張同名牌，在原位回滿 HP。倒下的牌入墓，不重複開場，不占出牌次數。</p>'+
+        '<div class="row">'+button(reason||'原地復活　1 SP','revive',uid,!!reason)+'</div>'+
+        '<div class="row">'+button('放棄復活　−1 LP','release',uid,false,'secondary')+'</div>';
+    }else html+='<p class="desc">倒下時變成蓋牌。下回合準備時決定復活或退場。</p>';
+    show('closed','蓋牌 ・ '+G.info(v).name,html);
+  }
+  function commands(u){
+    const c=G.info(u);
+    return '<button class="turnFace '+faction(u.id)+'" data-unit="'+u.uid+'">'+art(u.id)+'<b>'+c.name+'</b></button>'+
+      '<div class="commands"><button data-attack="'+u.uid+'" class="primary">'+icon('go')+'普通攻擊</button>'+activeButton(u)+'</div>';
+  }
+  function confirmBattle(){
+    const closed=state.closed.filter(v=>!v.side&&v.round<state.round);
+    if(!closed.length)return proceed();
+    show('confirm','尚有 '+closed.length+' 張蓋牌','<p>直接開始會放棄復活，每張退場扣 1 LP。</p>'+
+      closed.map(v=>button(mini(v.id)+'<span>'+G.info(v).name+' ・ '+(G.revival(state,v)||'可復活　1 SP')+'</span>','closed',v.uid,false,'item')).join('')+
+      '<div class="row">'+button('返回','cancel','',false,'secondary')+button('放棄並開始','battle')+'</div>');
+  }
+  function render(message){
+    const s=state,stage=G.stages[s.stage],turn=s.queue&&G.order(s)[0];
     document.body.classList.toggle('boss',s.stage===4);
     $('stage').textContent='星界爭霸 ・ '+pad(s.stage+1)+' / 05';
     $('chapter').textContent=stage.name;
-    const warn=G.eclipse(s);
-    $('warning').classList.toggle('danger',warn);
-    $('warning').textContent=s.result?'戰鬥結束':warn?'本回合・日蝕全體攻擊':wave?(s.enemySP?'增援・':'SP 不足・暫緩')+G.cards[wave].name:
-      G.living(s,1).some(u=>u.id==='king')?'日蝕倒數 '+(3-s.round%3)+' 回合':'敵方 '+G.living(s,1).length+' 名';
-    field(s,1); field(s,0); timeline(s);
-    const count=G.living(s,0).length;
-    $('opponent').textContent='敵方 SP '+s.enemySP+'／3';
-    $('army').textContent=(G.moon(s)?'星月升起':'我方 '+count+'／9');
-    $('army').classList.toggle('night',G.moon(s));
-    const blocked=G.living(s,0).filter(u=>!G.targets(s,u).length).map(u=>u.cell+1);
-    $('note').textContent=blocked.length?'射程不足・'+blocked.join('、')+' 格':'墓地 '+s.grave[0].length+'　'+(s.chain.length?'魔法連鎖 ×'+s.chain.length:'每回合 +2 SP');
-    $('sp').innerHTML='SP '+s.sp+'<em> / 10</em>';
-    $('meter').innerHTML=Array.from({length:10},(_,i)=>'<i class="'+(i<s.sp?'lit':'')+'"></i>').join('');
-    $('hand').innerHTML=profile.deck.map(id=>{
-      const c=G.cards[id];
-      return '<button class="summon '+faction(id)+' '+(s.sp<c.cost||count===9?'dim':'')+'" data-card="'+id+'" aria-label="'+c.name+'，消耗 '+c.cost+' SP">'+art(id)+crest(id)+
-        '<span class="cost">'+c.cost+'</span><span class="name">'+c.name+'</span><span class="skill">'+c.skill+'</span></button>';
-    }).join('');
-    $('spell').innerHTML=icon('spell')+(G.hasCrystal(s)?'星術・魔法':s.tactic?G.tactics[s.tactic][0]:s.used?'已施放':'星術');
-    $('spell').classList.toggle('armed',Boolean(s.tactic));
-    $('spell').disabled=busy||(s.used&&!G.hasCrystal(s))||!!s.result;
-    $('go').innerHTML=icon('go')+(busy?'交戰中…':s.result?'查看戰果':'結算回合');
-    $('go').disabled=busy||(!count&&!s.result);
-    $('undo').disabled=busy||!history.length||!!s.result;
-    for(const id of ['map','reset','deck','help','log']) $(id).disabled=busy;
-    for(const id of ['enemy','ally','hand','order']) $(id).inert=busy;
-    cue(message || (s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':!count?'點選下方手牌，召喚第一位同伴':s.tactic?'已選擇「'+G.tactics[s.tactic][0]+'」・本回合生效':'依 AG 行動・點同伴可移動'));
+    $('warning').classList.toggle('danger',G.eclipse(s));
+    $('warning').textContent=s.result?'戰鬥結束':G.eclipse(s)?'日蝕・全體攻擊':G.colors.map(k=>colorName(k)+s.enemyLevels[k]).join(' ');
+    field(s,1);field(s,0);timeline(s);status(s);
+    $('meter').innerHTML=G.colors.map(k=>'<span class="'+k+'">'+colorName(k)+s.levels[k]+'</span>').join('')+'<b>＋</b>';
+    $('meter').disabled=busy||!!s.result||!!s.queue;
+    $('hand').innerHTML=turn?commands(turn):s.deck.map(id=>{
+      const c=G.cards[id],q=G.quote(s,id);
+      return '<button class="summon '+faction(id)+' '+(s.sp<q.cost||G.blocked(s,id)?'dim':'')+'" data-card="'+id+'" aria-label="'+c.name+'，'+needText(c)+'，合計 '+q.cost+' SP">'+art(id)+crest(id)+
+        '<span class="cost">'+c.cost+'</span><span class="name">'+c.name+'</span><span class="skill">'+(c.spell?'✦ 魔法':c.skill)+'</span></button>';
+    }).join('')||'<p>主牌已用完，仍可使用主動技。</p>';
+    $('spell').innerHTML=icon('deck')+'牌庫 '+s.deck.length;
+    $('spell').disabled=busy||!!s.result||!!s.queue;
+    $('go').innerHTML=icon('go')+(busy?'交戰中…':s.result?'查看戰果':turn?'其餘普攻':s.played?'開始行動':'略過出牌');
+    $('go').disabled=busy;
+    $('undo').disabled=busy||!history.length||!!s.result||!!s.queue;
+    for(const id of ['map','reset','deck','help','log','note'])$(id).disabled=busy;
+    for(const id of ['enemy','ally','hand','order'])$(id).inert=busy;
+    cue(message||(s.result?'試煉結束':!persistent?'瀏覽器無法存檔，本局僅能暫時遊玩':turn?'第 '+(turn.cell+1)+' 格　'+G.info(turn).name+' ・ 選擇行動':s.closed.some(v=>!v.side)?'點選蓋牌決定是否復活':s.played?'已出 '+G.cards[s.played].name+(s.set[0]?' ・ 換回合時開牌':' ・ 可調整陣型'):'滑動選牌或開啟牌庫 ・ 每回合一張'));
   }
   function show(kind,title,html) {
     modal=kind;
@@ -163,43 +218,133 @@
     return '<div class="positions">'+G.cells.map(k=>{
       const other=G.at(state,0,k);
       const temp=structuredClone(state);
-      const probe=u?G.move(temp,u.uid,k):G.summon(temp,id,k);
-      const reachable=probe&&G.targets(temp,probe).length;
+      const probe=u?G.move(temp,u.uid,k):G.deploy(temp,id,k);
+      const reachable=probe&&(!G.living(temp,1).length||G.targets(temp,probe).length);
       const text=other?(other===u?'所在位置':G.info(other).name):G.rows[G.row(k)]+' '+(k+1);
-      return button(text+(probe&&!reachable?'<small>射程不足</small>':''),mode,(u?u.uid:id)+','+k,!probe,'position'+(!reachable?' far':''));
+      return button(text+(probe&&!reachable?'<small>射程不足</small>':''),mode,(u?u.uid:id)+','+k,!probe,'position'+(!u&&k===focusSlot?' marked':'')+(!reachable?' far':''));
     }).join('')+'</div>';
   }
+  function needText(c) {
+    
+    return c.colors.map(k=>G.factions[k][1]+' '+c.need[k]).join(' ＋ ')||'不限等級';
+  }
+  const colorName=k=>G.factions[k][1];
+  const gapText=q=>q.gaps.map(([k,n])=>colorName(k)+' +'+n).join('、');
+  function canRaise(k){return state.sp>0&&state.levels[k]<5&&!state.result;}
+  function influence(){
+    const buttons=G.colors.map(k=>button('<b>'+G.factions[k][0]+'</b><span>'+colorName(k)+' '+state.levels[k]+'　'+(state.levels[k]===5?'已滿':'＋')+'</span>','raise',k,!canRaise(k),'level '+k)).join('');
+    const cards=[...new Set(state.deck)].map(id=>{
+      const c=G.cards[id],q=G.quote(state,id);
+      return '<div class="item '+c.faction+'">'+mini(id)+'<span><b>'+c.name+'</b>・'+needText(c)+'<span class="sub">'+(q.ready?'已達標':'尚缺 '+gapText(q))+'</span></span><strong>'+q.cost+' SP</strong></div>';
+    }).join('');
+    show('levels','陣營影響力','<p>每級 1 SP，每色最高 5 級。影響力維持到本關結束。</p>'+
+      '<div class="lineup"><b>可用 '+state.sp+' SP</b><b>總等級 '+G.total(state)+'</b></div><div class="levels">'+buttons+'</div>'+
+      '<p class="desc">下列總費用包含所缺的影響力和卡片本身的 SP。</p>'+cards+
+      '<div class="row">'+button('返回棋盤','cancel')+'</div>');
+  }
+  function skillBook(c){
+    const [open,openText]=G.openings[c.open], [react,reactText]=G.reactions[c.react], [name,cost,detail]=G.actions[c.active];
+    return '<div class="book">'+[
+      ['開場',open,openText],['被動',c.skill,c.text],['反應',react,'每回合首次受傷且存活，'+reactText],
+      ['主動',name+' · '+cost+' SP',detail]
+    ].map(([kind,title,text])=>'<div><em>'+kind+'</em><span><b>'+title+'</b>　'+text+'</span></div>').join('')+'</div>';
+  }
+  function activeButton(u){
+    const c=G.info(u), [name,cost]=G.actions[c.active];
+    const targeted=G.targeted(c.active);
+    const none=(targeted||c.active==='volley')&&!G.activeTargets(state,u).length;
+    const reason=c.active==='feast'&&(state.lp[0]<=1||G.occupied(state,0)===9)?'需要 2 LP 及空格':state.sp<cost?'SP 不足':none?'射程不足':'';
+    return '<div class="row">'+button(reason||('主動・'+name+'　'+cost+' SP'),targeted?'aim':'activate',u.uid,!!reason)+'</div>';
+  }
+  function aim(u){
+    const c=G.info(u), [name,cost,description]=G.actions[c.active];
+    const targets=G.activeTargets(state,u);
+    show('aim',name+'　'+cost+' SP','<p>'+description+'　點選目標後消耗 SP，立即使用主動技。</p>'+
+      targets.map(v=>button(mini(v.id)+'<span><b>敵方 '+(v.cell+1)+' 格　'+G.info(v).name+'</b><span class="sub">HP '+v.hp+' ／ '+G.info(v).hp+'</span></span>'+icon('go'),'activate',u.uid+','+v.uid,false,'item')).join(''));
+  }
   function cardInfo(id,u) {
-    const c=G.cards[id], f=G.factions[c.faction];
+    if(G.cards[id].spell)return spellInfo(id);
+    const c=G.cards[id], f=G.groups[c.faction];
     const stats=[['生命',u?u.hp+'/'+c.hp:c.hp],['攻擊',u?G.attack(state,u):c.atk],['防禦',u?G.defense(state,u):c.armor],['AG',u?G.speed(state,u):c.speed],['射程',c.range]];
-    let html='<div class="bio '+faction(id)+'"><div class="portrait">'+art(id)+'</div><div><b>'+ (f?crest(id)+' '+f[0]:'星門魔物')+(u?.rank?'　升階 '+u.rank:'')+'</b>'+
-      '<p class="desc"><b>'+c.skill+'</b>　'+c.text+'</p></div></div>'+
+    let html='<div class="bio '+faction(id)+'"><div class="portrait">'+art(id)+'</div><div><b>'+
+      (f?crest(id)+' '+f[0]:'星門魔物')+(u&&c.colors?.includes('beast')?'　升階 '+G.fireRank(state,u):'')+'</b>'+
+      (c.cost?'<p class="desc">'+needText(c)+'<br>召喚 '+c.cost+' SP</p>':'<p class="desc">Lv.'+c.level+' ・ <b>'+c.skill+'</b>　'+c.text+'</p>')+'</div></div>'+
       '<div class="stats">'+stats.map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div>';
-    if(u) {
+    if(c.cost)html+=skillBook(c);
+    if(c.colors?.includes('beast'))html+='<p class="sub">火影響力達 '+(c.cost+1)+' 時升一階。每階攻擊 +4，最多兩階。</p>';
+    if(c.colors?.includes('crystal'))html+='<p class="sub">施法回合攻擊 +3，連續回合施法改為 +6。</p>';
+    if(c.faction==='free')html+='<p class="sub">無屬性英雄・同名限一，死亡不可復活。</p>';
+    if(u?.token)html+='<p class="sub">衍生物・不觸發開場或死亡技，倒下不扣 LP。</p>';
+    if(u?.stop>=state.round)html+='<p>停動至第 '+u.stop+' 回合結束</p>';
+    if(u){
       const targets=G.targets(state,u);
-      html+='<p class="desc">'+(u.side?'敵方':'我方')+' '+(u.cell+1)+' 格 ・ '+(targets.length?'目標 '+targets.map(v=>v.cell+1).join('、')+' 格':'目前無目標')+'</p>';
-      if(!u.side&&!state.result)html+='<p>點空格移動</p>'+positions(id,u);
-    }else{
-      const reason=state.result?'戰鬥已結束':state.sp<c.cost?'SP 不足':G.living(state,0).length===9?'九宮格已滿':'';
-      html+='<p class="desc">'+(reason||'選擇召喚位置 ・ 消耗 '+c.cost+' SP')+'</p>'+(reason?'':positions(id));
-    }
+      html+='<p class="desc">'+(u.side?'敵方':'我方')+' '+(u.cell+1)+' 格 ・ '+(targets.length?'普攻隨機選自 '+targets.map(v=>v.cell+1).join('、')+' 格':'目前無目標')+'</p>';
+      if(!u.side&&!state.result){
+        if(state.queue?.[0]===u.uid)html+=activeButton(u);
+        else if(!state.queue)html+='<p class="sub desc">點空格移動。輪到此單位時可選擇主動技。</p>'+positions(id,u);
+      }
+    }else html+=bill(id);
     show('card',c.name,html);
   }
-  function roster(id,action,value,selected,disabled) {
-    const c=G.cards[id];
-    return button(mini(id)+'<span><b>'+c.name+'</b>　'+c.cost+' SP　射程 '+c.range+'<span class="sub">'+c.skill+'・'+(action==='pick'?c.text:'攻擊 '+c.atk+' / AG '+c.speed)+'</span></span>'+icon(selected?'tick':'plus'),action,value,disabled,'item '+faction(id)+(selected?' selected':''));
+  function bill(id){
+    const c=G.cards[id],q=G.quote(state,id),reason=G.blocked(state,id);
+    const total=(q.fee?'影響力 '+q.fee+' ＋ ':'')+(c.spell?'魔法 ':'召喚 ')+c.cost+' ＝ '+q.cost+' SP';
+    let html='<p class="bill">'+(reason||total+(q.cost>state.sp?' ・ 還差 '+(q.cost-state.sp)+' SP':''))+'</p>';
+    if(reason)return html;
+    if(q.fee)return html+'<div class="row">'+button('提升 '+gapText(q)+'　−'+q.fee+' SP','fund',id,state.sp<q.fee)+'</div>';
+    if(!G.canPlay(state,id))return html;
+    if(!c.spell)return html+positions(id);
+    if(c.aim==='all')return html+'<div class="row">'+button('設定魔法　'+c.cost+' SP','cast',id)+'</div>';
+    return html+G.spellTargets(state,id).map(v=>button(mini(v.id)+'<b>'+(c.aim==='grave'?'復活至':'敵方 ')+(v.cell+1)+' 格・'+G.info(v).name+'</b>'+icon('spell'),'cast',id+','+v.uid,false,'item '+c.faction)).join('');
   }
-  const members=k=>k==='crystal'?['mage','frost','tide','sage']:G.heroes.filter(id=>G.cards[id].faction===k);
-  function deck() {
-    const ready=state.round===1&&!G.living(state,0).length&&!state.result;
-    const tabs=Object.entries(G.factions).map(([id,f])=>button(f[0],'tab',id,false,'faction '+id+(tab===id?' active':''))).join('');
-    const slots=draft.map(id=>button(mini(id)+'<span>'+G.cards[id].name+' ×</span>','pick',id,false,'chosen '+faction(id))).join('');
-    show('deck','陣營編隊　'+draft.length+' / 4','<div class="choices">'+slots+'</div>'+
-      '<p class="sub">點上方角色移除，再從任一陣營挑選。</p><div class="tabs">'+tabs+'</div>'+
-      '<p class="desc '+tab+'"><b>'+G.factions[tab][1]+'</b>　'+G.factions[tab][2]+'</p>'+
-      members(tab).map(id=>roster(id,'pick',id,draft.includes(id),!draft.includes(id)&&draft.length>=4)).join('')+
-      '<div class="row fixed">'+button('全選此陣營','pure',tab,false,'secondary')+
-      button(ready?'套用編隊':'套用並重開本關','apply','',!validDeck(draft)||draft.join()===profile.deck.join())+'</div>');
+  function spellInfo(id){
+    const c=G.cards[id];
+    show('card',c.name,'<div class="bio '+c.faction+'"><div class="portrait">'+art(id)+'</div><div><b>'+crest(id)+' 魔法　Lv.'+c.cost+'</b><p>'+needText(c)+' ・ '+c.cost+' SP</p></div></div><p class="desc">'+c.text+'</p><p class="sub">設定後在換回合時與對手同時翻開。指定目標失效時不會改選。</p>'+bill(id));
+  }
+  function compact(id,index,edit=false,cell){
+    const c=G.cards[id],q=G.quote(state,id);
+    return button(art(id)+'<i>'+ (c.spell?'術':'Lv')+c.cost+'</i><b>'+c.name+'</b>',edit?'replace':'play',edit?index:id+(cell===undefined?'':','+cell),false,'tile '+faction(id)+(!edit&&(G.blocked(state,id)||q.cost>state.sp)?' dim':''));
+  }
+  function library(cell){
+    const cards=state.deck.filter(id=>cell===undefined||!G.cards[id].spell);
+    const title=cell===undefined?'牌庫　'+cards.length+' / 15':'召喚至第 '+(cell+1)+' 格';
+    show('library',title,'<p class="desc">'+(state.played?'已出「'+G.cards[state.played].name+'」，本回合可調整位置。':cards.length?'任選一張。每回合最多出一張單位或魔法。':'已無可選卡牌。')+'</p><div class="grid5">'+cards.map((id,i)=>compact(id,i,false,cell)).join('')+'</div><div class="row">'+button('查看支援','support','',false,'secondary')+button('分配影響力','levels')+'</div>');
+  }
+  function supportView(){
+    show('support','支援順序',state.support.map((list,side)=>'<p><b>'+(side?'敵':'我')+'方　'+state.lp[side]+' / 6 LP</b></p>'+list.map((k,i)=>{
+      const [name,text,id]=G.supports[k],used=i<6-state.lp[side];
+      return '<div class="item '+(used?'spent':i===6-state.lp[side]?'selected':'')+'">'+mini(id)+'<span><b>'+(i+1)+'　'+name+'</b>　'+text+'</span>'+(used?'已用':'')+'</div>';
+    }).join('')).join(''));
+  }
+  function deck(){
+    const preset=G.presets.find(p=>p.deck.join()===draft.join()&&p.support.join()===backup.join());
+    const dirty=draft.join()!==profile.deck.join()||backup.join()!==profile.support.join();
+    const slots=backup.map((k,i)=>{
+      const [name,,id]=G.supports[k];
+      return button(art(id)+'<i>'+(i+1)+'</i><b>'+name+'</b>','swap',i,false,'tile holy');
+    }).join('');
+    show('deck','組牌　15 ＋ 5','<p class="sub">支援　依序發動，點選可換牌或交換順序</p><div class="grid5">'+slots+'</div>'+
+      '<p class="sub">主牌　點選一格換牌，同名最多 3 張</p><div class="grid5">'+draft.map((id,i)=>compact(id,i,true)).join('')+'</div>'+
+      '<p class="desc"><b>'+(preset?preset.name:'自訂牌組')+'</b>　'+(preset?preset.desc:'可自由混搭單位與魔法。')+'</p>'+
+      '<div class="row fixed">'+button('13 套預組','presets','',false,'secondary')+button(state.round>1||state.played||history.length||state.result?'套用並重開本關':'套用牌組','apply','',!dirty)+'</div>');
+  }
+  function presets(){
+    show('presets','選擇預組',G.presets.map((p,i)=>button(mini(p.deck[0])+'<span><b>'+p.name+'</b><span class="sub">'+p.desc+'</span></span>'+icon('plus'),'preset',i,false,'item '+faction(p.deck[0]))).join('')+'<div class="row">'+button('返回組牌','editor')+'</div>');
+  }
+  function swap(i){
+    const list=Object.entries(G.supports).map(([k,[name,text,id]])=>{
+      const pos=backup.indexOf(k);
+      return button(mini(id)+'<span><b>'+name+'</b>　'+text+'<span class="sub">'+(pos===i?'目前選擇':pos<0?'替換為此支援':'與第 '+(pos+1)+' 張交換')+'</span></span>'+icon(pos===i?'tick':'plus'),'sub',i+','+k,false,'item'+(pos===i?' selected':''));
+    });
+    show('support-edit','支援 '+(i+1)+' ・ '+G.supports[backup[i]][0],list.join(''));
+  }
+  function catalog(){
+    const tabs=Object.entries(G.groups).map(([id,f])=>button(f[0],'tab',id,false,'faction '+id+(tab===id?' active':''))).join('');
+    const list=G.pool.filter(id=>faction(id)===tab).map(id=>{
+      const c=G.cards[id],count=draft.filter(x=>x===id).length;
+      return button(mini(id)+'<span><b>'+c.name+'</b>　'+(c.spell?'魔法':'單位')+' '+c.cost+' SP ・ '+needText(c)+'<span class="sub">'+(c.spell?'':c.skill+'・')+c.text+'</span></span><strong>×'+count+'</strong>','pick',id,id!==draft[chosen]&&count>=3,'item '+tab+(id===draft[chosen]?' selected':''));
+    });
+    show('catalog','換牌 ・ '+G.cards[draft[chosen]].name,'<div class="tabs">'+tabs+'</div><p class="desc">'+G.groups[tab][2]+'</p>'+list.join('')+'<div class="row fixed">'+button('返回組牌','editor')+'</div>');
   }
   function openMap(){
     show('map','星界爭霸','<p>四大陣營為了星門的掌控權，在群星之下開戰。</p>'+G.stages.map((st,i)=>{
@@ -212,7 +357,7 @@
     show('confirm',i===state.stage?'重新挑戰':'切換關卡','<p>將從「'+G.stages[i].name+'」的第一回合開始。本局進度會重置，保留編隊和通關紀錄。</p><div class="row">'+button('取消','cancel','',false,'secondary')+button('確定開始','start',i)+'</div>');
   }
   function start(i) {
-    hide(); state=G.start(i); history=[]; logs=[]; record(G.stages[i].story);
+    hide(); state=G.start(i,profile.deck,profile.support); history=[]; logs=[]; record(G.stages[i].story);
     save(); render(); play();
     if(i===G.stages.length-1){
       const boss=document.querySelector('[data-king]');
@@ -225,8 +370,8 @@
     const survivors=G.living(state,win?0:1).map(u=>mini(u.id)).join('');
     const best=profile.best[state.stage];
     const summary='<div class="survivors">'+survivors+'</div>';
-    show('result',G.stages[state.stage].name,'<div class="center"><h3>'+(win?last?'星界爭霸・全篇通關':'試煉勝利':'試煉失敗')+'</h3>'+summary+'<p>第 '+state.round+' 回合　'+(win?'最佳紀錄 '+best+' 回合':'我方全滅')+'</p><p class="desc">'+
-      (win?last?'蝕日魔王倒下了。四方共同封印星門，戰火終於平息。':'已開放「'+G.stages[state.stage+1].name+'」':'試試讓月影騎士站前排，再搭配晨曦祭司。')+
+    show('result',G.stages[state.stage].name,'<div class="center"><h3>'+(win?last?'星界爭霸・全篇通關':'試煉勝利':'試煉失敗')+'</h3>'+summary+'<p>第 '+state.round+' 回合　'+(win?'最佳紀錄 '+best+' 回合':'我方 LP 歸零')+'</p><p class="desc">'+
+      (win?last?'王座守軍潰敗。四方共同封印星門，戰火終於平息。':'已開放「'+G.stages[state.stage+1].name+'」':'試試讓月影騎士站前排，再搭配晨曦祭司。')+
       '</p></div><div class="row">'+button('再次挑戰','start',state.stage,false,'secondary')+
       (win&&!last?button('前往下一關','start',state.stage+1):win?button('選擇關卡','map'):button('調整編隊','deck'))+'</div>');
   }
@@ -236,10 +381,17 @@
     if(!u) return;
     history.push(before);
     if(history.length>30) history.shift();
-    record(label); hide(); save(); render(label); play(580);
+    record(label);
+    for(const note of state.notes)record(note);
+    const last=state.notes.at(-1);
+    state.notes=[];
+    if(state.result==='win')profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
+    hide();save();render(last||label);play(580);
+    if(state.result)result();
+    if(last)$(last.startsWith('我')?'army':'opponent').animate([{background:'#d9513c',transform:'scale(1.14)'},{transform:'none'}],{duration:700});
     if(u.uid) document.querySelector('.unit[data-unit="'+u.uid+'"]')?.classList.add('new');
   }
-  function editDeck(){draft=profile.deck.slice(); tab=faction(draft[0]); deck();}
+  function editDeck(){draft=profile.deck.slice();backup=profile.support.slice(); deck();}
   $('panel').addEventListener('click',e=>{
     if(e.target===$('panel')) return hide();
     const b=e.target.closest('button[data-do]');
@@ -247,18 +399,56 @@
     const v=b.dataset.value;
     switch(b.dataset.do) {
       case 'cancel': hide();break;
-      case 'tab':tab=v;deck();break;
-      case 'pure':draft=members(tab);deck();break;
-      case 'cast':{
-        const [key,target]=v.split(',');
-        change(()=>G.cast(state,key,+target),'魔法・'+G.magic[key][0]+'　連鎖 ×'+(state.chain.length+1));
+      case 'levels':influence();break;
+      case 'raise':
+        if(canRaise(v)){
+          change(()=>G.invest(state,v),G.factions[v][0]+'影響力 +1');
+          influence();
+        }break;
+      case 'aim':aim(G.living(state,0).find(u=>u.uid===+v));break;
+      case 'activate':{
+        const [uid,target]=v.split(',').map(Number);
+        proceed({uid,target,type:'skill'});break;
+      }
+      case 'closed':downInfo(+v);break;
+      case 'release':change(()=>G.release(state,+v),'放棄復活');break;
+      case 'revive':change(()=>G.revive(state,+v),'原地復活 ・ 消耗 1 SP 及一張同名牌');break;
+      case 'battle':proceed();break;
+      case 'fund':{
+        const q=G.quote(state,v);
+        if(state.sp>=q.fee&&q.fee){
+          change(()=>q.gaps.every(([k,n])=>G.invest(state,k,n)),gapText(q));
+          cardInfo(v);
+        }break;
+      }
+      case 'editor':deck();break;
+      case 'support':supportView();break;
+      case 'presets':presets();break;
+      case 'preset':draft=G.presets[v].deck.slice();backup=G.presets[v].support.slice();deck();break;
+      case 'swap':swap(+v);break;
+      case 'sub':{
+        const [i,k]=v.split(','),j=backup.indexOf(k);
+        if(j>=0)backup[j]=backup[i];
+        backup[i]=k;deck();break;
+      }
+      case 'replace':chosen=+v;tab=faction(draft[chosen]);catalog();break;
+      case 'tab':tab=v;catalog();break;
+      case 'pick':{
+        const copy=draft.slice();copy[chosen]=v;
+        if(G.validDeck(copy)){draft=copy;deck();}
+        else $('heading').textContent='請保留至少一名戰鬥單位';
         break;
       }
-      case 'pick':
-        if(draft.includes(v)) draft=draft.filter(id=>id!==v);
-        else if(draft.length<4) draft.push(v);
-        deck();break;
-      case 'apply': if(validDeck(draft)){profile.deck=draft.slice(); start(state.stage);}break;
+      case 'play':{
+        const [id,cell]=v.split(',');
+        focusSlot=Number(cell);cardInfo(id);break;
+      }
+      case 'cast':{
+        const [key,target]=v.split(',');
+        change(()=>G.setSpell(state,key,target?+target:undefined),'SET・'+G.magic[key].name);
+        break;
+      }
+      case 'apply':if(G.validDeck(draft)&&G.validSupport(backup)){profile.deck=draft.slice();profile.support=backup.slice();start(state.stage);}break;
       case 'stage':confirmStage(+v);break;
       case 'start':start(+v);break;
       case 'deck':editDeck();break;
@@ -266,28 +456,34 @@
       case 'move':{const [uid,cell]=v.split(',').map(Number);change(()=>G.move(state,uid,cell),'已移至第 '+(cell+1)+' 格');break;}
       case 'summon':{
         const [id,cell]=v.split(',');
-        change(()=>G.summon(state,id,+cell),'召喚'+G.cards[id].name+'至第 '+(+cell+1)+' 格');break;
+        const c=G.cards[id];
+        change(()=>G.deploy(state,id,+cell),c.name+'開場・'+G.openings[c.open][0]);
+        break;
       }
-      case 'tactic':change(()=>G.tactic(state,v||null),v?'本回合施放「'+G.tactics[v][0]+'」':'已取消星術');break;
     }
   });
   $('close').onclick=hide;
+  $('meter').onclick=influence;
   $('map').onclick=openMap;
   $('reset').onclick=()=>confirmStage(state.stage);
   $('deck').onclick=editDeck;
   $('help').onclick=()=>show('help','戰鬥指南',[
-    ['召喚','點手牌選九宮格，或先點空格再選牌。手牌可重複使用，每回合回復 2 SP，上限 10。'],
-    ['陣型','中央是前線。雙方各有 1～3 前排、4～6 中排、7～9 後排。點同伴可移至空格。'],
-    ['射程','前方每一排有人的橫排都算 1 格，含己方，空排跳過。優先攻擊射程內最近一排生命最低者。'],
-    ['陣營','在「陣營編隊」查看四方特色，可跨陣營混編。每 3 回合星月升起，暗屬性攻擊 +6、AG +1。'],
-    ['增援','敵方每回合回復 1 SP，上限 3。手牌依序上場，每回合最多一名，消耗 2 SP。SP 不足時延後。'],
-    ['行動','每回合按「結算回合」結算一次。速度高者先攻，同速依登場順序。倒下的角色無法行動。'],
-    ['星術','每場限一次，開戰前可更改。左下箭頭可撤銷召喚、移動或魔法。水晶議會角色在場時可從星術施放魔法。'],
-    ['勝負','擊倒場上全部敵人立即勝利，不必等待增援。我方全滅即挑戰失敗。'],
-    ['進度',persistent?'自動保存在這個瀏覽器。結算中離開會回到該回合開戰前。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.3</p>');
+    ['牌庫','主牌 15 張，全部可以直接選。每回合最多出 1 張，單位與魔法共用次數。滑動底部卡列或點「牌庫」。可略過出牌保留 SP。'],
+    ['影響力','雙方起始 5 SP，從第二回合起每回合各 +2。每花 1 SP 可永久提升一色 1 級，本關上限 5。單色 Lv3 先要影響力 3，再付 3 SP。可在卡片上一次補足，或點四色列分配。'],
+    ['種類','混色卡同時檢查兩色並享有兩方加成。無屬性英雄只付 SP，同名限一，死亡直接入墓，不能復活。'],
+    ['魔法','設定時支付 SP，魔法放入棋盤外的 SET 區。雙方行動完畢後，換回合時一同翻開，結算後入墓。連續回合施法會加強水系傷害。靈芯重啟只能將非無屬性同伴復活至原格。'],
+    ['生命','雙方各 6 LP。放棄復活或正式單位遭直接送墓時，該方失去 1 LP。無人防守時，若對面有可行動單位且本回合尚未失去 LP，額外失去 1 LP。歸零落敗。'],
+    ['復活','HP 歸零後原位蓋牌。下回合點蓋牌，付 1 SP 並消耗牌庫同名牌，原卡入墓，滿血復活。不觸發開場，不占出牌次數。同名 3 張含首張，最多一般復活 2 次。'],
+    ['支援','前 5 次失去 LP，各立即發動一張支援。點我方支援列查看雙方順序。組牌畫面最上排可調整順序或換牌。全軍效果只作用在當時在場的單位。'],
+    ['衍生物','開場或技能特殊召喚，無需再出牌。衍生物不發動開場或死亡技，不進墓地，也不扣 LP。'],
+    ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。點同伴可移動。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
+    ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。星月每 3 回合升起，暗系攻擊 +6、AG +1。'],
+    ['技能','開場在登場時生效，被動依條件發動，反應每回合首次受傷且存活時觸發。輪到我方時可選普攻或主動技。點「其餘普攻」可讓本回合未行動的同伴自動普攻。'],
+    ['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
+    ['進度',persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.4</p>');
   $('log').onclick=()=>{
-    show('log','戰鬥紀錄','<p>敵方手牌　'+(state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
+    show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
     for(const x of logs.slice().reverse()){
       const div=document.createElement('div'), b=document.createElement('b');
@@ -302,32 +498,22 @@
     const last=history.pop();state=last.state;logs.length=Math.min(last.length,logs.length);
     save();render('已撤銷上一步');play(380);
   };
-  $('spell').onclick=()=>{
-    let html='<p>星術每場限一次，開戰時生效，不消耗 SP。</p>';
-    html+=state.used?'<p>本場已使用星術。</p>':Object.entries(G.tactics).map(([id,[name,text]])=>
-      button('<b>'+name+'</b><span class="sub">'+text+'</span>','tactic',id,false,'option '+(state.tactic===id?'selected':''))).join('')+
-      (state.tactic?button('取消本回合星術','tactic','',false,'secondary'):'');
-    if(G.hasCrystal(state)){
-      html+='<p class="desc"><b>水晶議會・魔法卡 '+state.chain.length+' / 2</b></p><p>每張消耗 1 SP，立即生效，議會全員本回合攻擊 +3。每種每回合限一次。</p>';
-      for(const [key,[name,text]] of Object.entries(G.magic)){
-        const options=G.spellTargets(state,key);
-        const reason=state.chain.includes(key)?'已施放':state.chain.length>=2?'連鎖已滿':!state.sp?'SP 不足':!options.length?'無可選目標':'';
-        html+='<p class="desc"><b>'+name+'</b>　'+text+'</p>'+(reason?'<p>'+reason+'</p>':options.map((u,i)=>
-          button(key==='break'?'分解 '+G.cards[u].name:name+' '+(u.cell+1)+' 格・'+G.info(u).name,'cast',key+','+(key==='break'?i:u.uid),false,'item crystal')).join(''));
-      }
-    }
-    show('spell','星術'+(G.hasCrystal(state)?'與魔法卡':''),html);
-  };
+  $('spell').onclick=()=>library();
+  $('note').onclick=supportView;
   document.querySelector('main').addEventListener('click',e=>{
     const b=e.target.closest('button');
     if(!b||busy)return;
-    const {card,unit,slot}=b.dataset;
-    if(card)cardInfo(card);
+    const {card,unit,slot,closed,attack}=b.dataset;
+    if(closed)return downInfo(+closed);
+    if(attack)return proceed({type:'attack',uid:+attack});
+    if(b.dataset.do==='aim')return aim(G.living(state,0).find(u=>u.uid===+b.dataset.value));
+    if(b.dataset.do==='activate')return proceed({type:'skill',uid:+b.dataset.value});
+    if(card){focusSlot=undefined;cardInfo(card);}
     if(unit){
       const u=state.units.find(x=>x.uid===+unit);
       if(u)cardInfo(u.id,u);
     }
-    if(slot && !state.result) show('slot','召喚至'+G.rows[G.row(+slot)]+'第 '+(+slot+1)+' 格','<p>可用 '+state.sp+' SP</p>'+profile.deck.map(id=>roster(id,'summon',id+','+slot,false,state.sp<G.cards[id].cost)).join(''));
+    if(slot&&!state.result)library(+slot);
   });
   const delay=ms=>new Promise(done=>setTimeout(done,Math.round(ms/profile.rate)));
   function strike(origin,targets) {
@@ -348,16 +534,29 @@
   }
   async function animate(event) {
     const s=event.snapshot;
-    if(s.round!==state.round){
+    if(event.shown){
+      const overlay=$('reveal');
+      overlay.innerHTML=event.shown.map((id,side)=>id?'<div class="tile '+faction(id)+'">'+art(id)+'<i>'+(side?'敵方':'我方')+'</i><b>'+G.cards[id].name+'</b></div>':'').join('');
+      overlay.hidden=false;
+      await delay(1080);
+      overlay.hidden=true;
+    }
+    if(event.sync){
       field(s,1);timeline(s);
       const added=G.living(s,1).find(u=>u.born===s.round);
       if(added) document.querySelector('.unit[data-unit="'+added.uid+'"]')?.classList.add('new');
     }
-    const lead=document.querySelector('.unit[data-unit="'+event.actor+'"]');
+    const lead=document.querySelector('.unit[data-unit="'+(event.actor||event.trigger)+'"]');
     if(lead)lead.classList.add('acting');
     const token=document.querySelector('.token[data-unit="'+event.actor+'"]');
     token?.classList.add('acting');
     cue(event.label);
+    status(s);
+    if(event.sacrifice)field(s,0);
+    if(event.lp){
+      const marker=$(event.label.startsWith('我')?'army':'opponent');
+      marker.animate([{background:'#bc5122',transform:'scale(1.12)'},{background:'#061329',transform:'none'}],{duration:700/profile.rate});
+    }
     strike(lead,event.changes);
     await delay(180);
     play(event.actor?155:720);
@@ -382,27 +581,33 @@
     document.querySelectorAll('.popup').forEach(el=>el.remove());
     document.querySelectorAll('.hit').forEach(el=>el.classList.remove('hit'));
   }
-  $('go').onclick=async()=>{
-    if(busy)return;
-    if(state.result)return result();
-    const plan=G.resolve(state);
+  async function proceed(choice=null,auto=false){
+    if(busy||state.result)return;
+    const plan=auto?G.resolve(state):G.advance(state,choice);
     if(!plan)return;
-    busy=true;
+    hide();busy=true;
     try{
       render();
-      for(const event of plan.events) await animate(event);
-    } catch(error) {
+      for(const event of plan.events)await animate(event);
+    }catch(error){
       console.error('戰鬥演出中斷',error);
-    } finally {
-      for(const event of plan.events) record(event.log,event.snapshot.round);
+    }finally{
+      for(const event of plan.events)record(event.log,event.snapshot.round);
       state=plan.state;history=[];logs=logs.slice(-80);
-      if(state.result==='win') profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
+      if(state.result==='win')profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
       busy=false;save();render();
       if(state.result){play(state.result==='win'?880:115);result();}
     }
+  }
+  $('go').onclick=()=>{
+    if(busy)return;
+    if(state.result)return result();
+    if(state.queue)return proceed(null,true);
+    confirmBattle();
   };
+  $('setZone').onclick=zoneInfo;
   if(!logs.length)record(G.stages[state.stage].story);
-  save(); configure(); render(saved&&!state.result?'已接續上次的戰鬥':null);
+  save(); configure(); render(migrated?'已保留通關紀錄，新牌制從本關重開':saved&&!state.result?'已接續上次的戰鬥':null);
   if(state.result)result();
   if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
