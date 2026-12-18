@@ -9,9 +9,9 @@ with sync_playwright() as p:
     a=ctx.new_page()
     a.goto(os.getenv('GAME_URL','http://127.0.0.1:8080/'))
     a.tap('#begin'); a.tap('#edit')
-    with a.expect_popup() as popup:
-        a.tap('a[href="workshop.html"]')
-    w=popup.value
+    assert a.locator('a[href="workshop.html"]').count()==0
+    w=ctx.new_page()
+    w.goto(os.getenv('WORKSHOP_URL','http://127.0.0.1:8080/workshop.html'))
     errors=[]
     w.on('pageerror',lambda e:errors.append(str(e)))
     w.wait_for_selector('#choose')

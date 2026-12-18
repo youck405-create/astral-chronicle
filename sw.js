@@ -1,8 +1,8 @@
 // Only cache this game's own release. Keep other apps on the same Pages origin intact.
 const prefix='astral-chronicle-';
-const version=prefix+'0.8.1';
-const files=['./','index.html','world.js?v=081','chronicle.js?v=081','workshop.html','workshop.js?v=081','workshop.css?v=081','assets/courts.webp','assets/caravans.webp','engine.js?v=081','game.js?v=081','style.css?v=081',
-  'duel.js?v=081','peer.js?v=081','voyage.js?v=081','harbor.css?v=081','assets/gate.webp','assets/port.webp','assets/knight.webp',
+const version=prefix+'0.8.1-public1';
+const files=['./','index.html','world.js?v=081p1','chronicle.js?v=081p1','assets/courts.webp','assets/caravans.webp','engine.js?v=081p1','game.js?v=081p1','style.css?v=081p1',
+  'duel.js?v=081p1','peer.js?v=081p1','voyage.js?v=081p1','harbor.css?v=081p1','assets/gate.webp','assets/port.webp','assets/knight.webp',
   'assets/cards.webp','assets/empires.webp','assets/conflux.webp','assets/arcana.webp','assets/legends.webp','assets/sky.webp','manifest.webmanifest','sigil.svg'];
 const urls=files.map(f=>new URL(f,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -17,6 +17,9 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 self.addEventListener('fetch',e=>{
   const req=e.request,url=new URL(req.url);
   if(req.method!=='GET')return;
+  if(url.origin===self.location.origin && /\/workshop\.(html|js|css)$/.test(url.pathname)){
+    e.respondWith(new Response('Not found',{status:404,headers:{'Content-Type':'text/plain'}}));return;
+  }
   if(req.mode==='navigate')url.search='';
   if(!urls.includes(url.href))return;
   e.respondWith((async()=>{

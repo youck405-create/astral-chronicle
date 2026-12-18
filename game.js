@@ -738,7 +738,7 @@
       return button(art(id)+'<i>'+(i+1)+'</i><b>'+name+'</b>','swap',i,false,'tile holy');
     }).join('');
     show('deck','編輯牌組','<div class="deckTools">'+button('卡牌圖鑑','atlas','',false,'secondary')+
-      '<a class="secondary" href="workshop.html" target="_blank" rel="noopener">新卡開發</a></div>'+
+      '</div>'+
       '<div class="supportEdit"><b>LP 支援區　5 張</b><p class="sub">每失去 1 LP 從左到右發動一張。點卡可替換或交換順序。</p><div class="grid5">'+slots+'</div></div>'+
       (underway()&&!state.result?'<p class="bill">進行中的劇情牌組已鎖定。變更只用於新戰鬥。</p>':'')+
       (invokes?'<p class="moonHint" id="moonPreview">☾ 引月　首回合升起星月，不疊加</p>':'')+

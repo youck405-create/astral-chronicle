@@ -20,10 +20,17 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Stage public player files only
+        run: |
+          mkdir -p _site/assets
+          cp index.html world.js chronicle.js engine.js game.js duel.js peer.js voyage.js style.css harbor.css sw.js manifest.webmanifest sigil.svg _site/
+          cp assets/{arcana,caravans,cards,conflux,courts,empires,gate,knight,legends,port,sky}.webp _site/assets/
+          test ! -e _site/workshop.html
+          test ! -e _site/docs
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: "_site"
   deploy:
     environment:
       name: github-pages
