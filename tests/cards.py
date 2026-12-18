@@ -29,7 +29,7 @@ with sync_playwright() as p:
     do('sub','1,titan');do('apply')
     assert read()['profile']['support'][1]=='titan'
     tap('#depart');do('route',0);do('stage',0);do('loadout');do('start',0);tap('#note')
-    assert '日輪巨神' in a.locator('#content').inner_text()
+    assert '日輪聖王' in a.locator('#content').inner_text()
     tap('#close')
     def scene(id):
         a.evaluate("""id=>{

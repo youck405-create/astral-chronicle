@@ -1,7 +1,7 @@
 // One offer + one answer, no account or public matchmaking service.
 (() => {
   'use strict';
-  const prefix=type=>type==='offer'?'STAR70-O-':'STAR70-A-';
+  const prefix=type=>type==='offer'?'STAR80-O-':'STAR80-A-';
   async function encode({type,sdp}){
     const zip=typeof CompressionStream==='function';
     const raw=new Blob([sdp]);
@@ -38,7 +38,7 @@
       if(pc.connectionState==='disconnected')grace=setTimeout(()=>fail('對方連線中斷。'),15000);
     };
     function attach(channel){
-      if(dc||channel.label!=='astral70'){channel.close();return;}
+      if(dc||channel.label!=='astral80'){channel.close();return;}
       dc=channel;
       dc.onopen=()=>{if(!closed){clearTimeout(timeout);callbacks.ready();}};
       dc.onclose=()=>fail('對方已離開對戰。');
@@ -51,7 +51,7 @@
         }catch{fail('無法讀取對方的指令。');}
       };
     }
-    if(host)attach(pc.createDataChannel('astral70'));
+    if(host)attach(pc.createDataChannel('astral80'));
     else pc.ondatachannel=e=>attach(e.channel);
     async function create(input){
       if(!host)await pc.setRemoteDescription(await decode(input,'offer'));

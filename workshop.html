@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#091327">
+  <title>新卡開發｜星界編年史</title>
+  <link rel="icon" href="sigil.svg">
+  <link rel="stylesheet" href="style.css?v=080">
+  <link rel="stylesheet" href="harbor.css?v=080">
+  <link rel="stylesheet" href="workshop.css?v=080">
+</head>
+<body data-screen="studio">
+  <div class="bench">
+    <header><img alt="" src="sigil.svg"><div><small>ASTRAL CHRONICLE</small><h1>新卡開發</h1></div>
+      <a href="./?v=080">返回遊戲</a></header>
+    <section class="shelf"><label for="drafts">草稿匣</label><select id="drafts"><option value="">新增草稿</option></select><button id="fresh">＋ 新卡</button></section>
+    <form id="forge" autocomplete="off">
+      <section class="preview">
+        <button class="sample" id="picture" type="button" aria-label="選擇卡圖"></button>
+        <div class="caption">
+          <small id="banner"></small><h2 id="previewName"></h2>
+          <p id="previewLine"></p><p id="artName"></p>
+          <button id="choose" type="button">選用素材</button>
+        </div>
+      </section>
+      <div class="fields">
+        <label class="wide">卡牌名稱<input required name="name" maxlength="24" placeholder="輸入新卡名稱"></label>
+        <label>陣營<select name="group" id="group"></select></label>
+        <label>類別<select id="role" name="role"><option>一般單位</option><option>英雄</option><option>魔法</option></select></label>
+        <label class="unitOnly wide">種族<input name="race" list="races" maxlength="22" placeholder="選擇或自行輸入"><datalist id="races"></datalist></label>
+        <label>消耗 SP<input type="number" name="cost" min="0" max="20" value="2" required></label>
+        <label>影響力<input name="need" placeholder="例如 水2" maxlength="20"></label>
+        <div class="stats unitOnly wide" id="stats"></div>
+      </div>
+      <details open><summary>技能效果</summary><div id="skills"></div></details>
+      <details open><summary>設計思路</summary><label>只保留在草稿中<textarea name="notes" maxlength="1800" placeholder="角色在故事中的位置、想搭配的卡牌或平衡考量…"></textarea></label></details>
+      <p class="note">草稿保存在這台裝置的瀏覽器，不會加入正式牌庫。匯出檔含素材編號、效果和設計思路。</p>
+      <div class="savebar">
+        <p role="status" id="status"></p>
+        <button type="button" id="export" class="secondary">匯出 JSON</button>
+        <button type="submit" class="primary">儲存草稿</button>
+      </div>
+    </form>
+  </div>
+  <dialog id="picker" aria-labelledby="label">
+    <div class="pickerHead"><div class="row"><h2 id="label">卡圖素材</h2><button id="dismiss" aria-label="取消">×</button></div>
+      <div class="filters"><button data-set="old">原始 52</button><button data-set="new">重製 32</button><button id="blank">留白</button></div>
+      <input type="search" id="find" placeholder="搜尋卡名、種族、陣營或素材編號" aria-label="搜尋素材">
+    </div>
+    <div id="gallery"></div>
+  </dialog>
+  <script src="world.js?v=080"></script>
+  <script src="chronicle.js?v=080"></script>
+  <script src="engine.js?v=080"></script>
+  <script src="workshop.js?v=080"></script>
+</body>
+</html>

@@ -21,10 +21,10 @@
   };
   const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[id]+'"/></svg>';
   for(const id of ['log','help','map','reset','undo','close']) $(id).insertAdjacentHTML('afterbegin',icon(id));
-  function art(id) {
-    const index=G.cards[id].art, extra=index>=12;
-    const n=index>=42?index-42:index>=32?index-32:index>=22?index-22:extra?index-12:index, cols=extra?5:4, gap=extra?100:50;
-    return '<span aria-hidden="true" class="art'+(index>=42?' extra arcana':index>=32?' extra legends':index>=22?' extra conflux':extra?' extra':'')+'" style="--x:'+n%cols*100/(cols-1)+'%;--y:'+Math.floor(n/cols)*gap+'%"></span>';
+  const art=id=>G.world.markup(G.cards[id].art);
+  function homeland(k){
+    const lore=G.world.nations[k];
+    return lore?'<div class="homeland '+k+'"><strong>'+lore[0]+'</strong><p>'+lore[1]+'</p></div>':'';
   }
   const faction=id=>G.cards[id].faction||'neutral';
   function crest(id){
@@ -534,7 +534,7 @@
       ['DF','防禦',u?G.defense(state,u):c.armor],['AGI','速度',u?G.speed(state,u):c.speed],['RNG','射程',c.range]
     ];
     return '<div class="identity '+faction(c.id)+'"><div class="illustration">'+art(c.id)+'<b>Lv. '+level+'</b></div>'+
-      '<div class="facts"><div>'+crest(c.id)+' '+(group?group[0]:'星門魔物')+'</div><h3>'+c.name+'</h3>'+
+      '<div class="facts"><div>'+crest(c.id)+' '+(group?group[0]:'星門魔物')+(c.race?'<span class="lineage">'+c.race+'</span>':'')+'</div><h3>'+c.name+'</h3>'+
       '<p class="costLine"><span>影響力：<b>'+req+'</b></span><span>消耗：<b>SP'+level+'</b></span></p>'+
       '<p class="kind">'+(c.spell?'類型：魔法':'單位：'+kind)+'</p>'+
       (c.spell?'<p class="req">SET ・ 換回合開牌</p>':'<div class="numbers">'+stats.map(([tag,label,val])=>'<div><span>'+tag+' '+label+'</span><b>'+val+'</b></div>').join('')+'</div>')+'</div></div>';
@@ -562,10 +562,10 @@
   }
   function atlas(){
     const tabs=Object.entries(G.groups).map(([k,g])=>button(g[0],'browse',k,false,'faction '+k+(k===atlasGroup?' active':''))).join('');
-    show('atlas','卡牌圖鑑','<div class="tabs">'+tabs+'</div><p class="sub">'+G.groups[atlasGroup][2]+'</p>'+
+    show('atlas','卡牌圖鑑','<div class="tabs">'+tabs+'</div>'+homeland(atlasGroup)+'<p class="sub">'+G.groups[atlasGroup][2]+'</p>'+
       G.pool.filter(id=>faction(id)===atlasGroup).sort((a,b)=>Number(!!G.cards[b].hero)-Number(!!G.cards[a].hero)).map(id=>{
         const c=G.cards[id];
-        return button(mini(id)+'<span><b>'+c.name+'</b> '+(c.hero?'<em class="heroBadge">英雄</em>':'')+'<span class="sub">'+needText(c)+' ・ SP'+c.cost+'</span>'+summary(c)+'</span>','peek','atlas,'+id,false,'item scan '+faction(id));
+        return button(mini(id)+'<span><b>'+c.name+'</b> '+(c.hero?'<em class="heroBadge">英雄</em>':'')+'<span class="sub">'+(c.race?c.race+' ・ ':'')+needText(c)+' ・ SP'+c.cost+'</span>'+summary(c)+'</span>','peek','atlas,'+id,false,'item scan '+faction(id));
       }).join('')+'<div class="row">'+button('返回編輯','editor','',false,'secondary')+button('支援卡圖鑑','souls','',false,'secondary')+'</div>');
   }
   function souls(){
@@ -653,6 +653,7 @@
     if(id==='king')html+='<p class="bill">各篇終章首領。免疫天秤裁決、星晶分解、潮汐回溯與推移，零度時停只影響一回合。</p>';
     if(!c.cost)html+='<p class="desc"><b>'+c.skill+'</b>　'+c.text+'</p>';
     if(c.cost)html+=skillBook(c,u);
+    if(c.lore&&(origin==='atlas'||id==='king'))html+='<p class="legend">'+c.lore+'</p>';
     if(c.colors?.includes('moon')){
       const turns=G.moonTurns(state,u?.side||0);
       const live=screen==='battle'&&turns?'（剩 '+turns+' 回合'+(u?'，已計入數值':'')+'）':'';
@@ -736,7 +737,8 @@
       const [name,,id]=G.supports[k];
       return button(art(id)+'<i>'+(i+1)+'</i><b>'+name+'</b>','swap',i,false,'tile holy');
     }).join('');
-    show('deck','編輯牌組',button('卡牌圖鑑','atlas','',false,'secondary atlasBtn')+
+    show('deck','編輯牌組','<div class="deckTools">'+button('卡牌圖鑑','atlas','',false,'secondary')+
+      '<a class="secondary" href="workshop.html" target="_blank" rel="noopener">新卡開發</a></div>'+
       '<div class="supportEdit"><b>LP 支援區　5 張</b><p class="sub">每失去 1 LP 從左到右發動一張。點卡可替換或交換順序。</p><div class="grid5">'+slots+'</div></div>'+
       (underway()&&!state.result?'<p class="bill">進行中的劇情牌組已鎖定。變更只用於新戰鬥。</p>':'')+
       (invokes?'<p class="moonHint" id="moonPreview">☾ 引月　首回合升起星月，不疊加</p>':'')+
@@ -788,6 +790,7 @@
     const r=routes[j];
     if(!r||excursion)return;
     show('chapters',G.factions[r.key][0],'<div class="cast '+r.key+'">'+mini(r.hero)+'<div><strong>'+r.title+'</strong><p>'+r.hook+'</p></div></div>'+
+      '<details class="factionIntro '+r.key+'"><summary>陣營故事　'+G.world.nations[r.key][0]+'</summary>'+homeland(r.key)+'</details>'+
       G.stages.map((st,i)=>{
         if(st.route!==j)return '';
         const locked=!unlocked(i),clear=profile.cleared[i],active=state.stage===i&&underway()&&!state.result;
@@ -1005,7 +1008,7 @@
     ['支援','前 5 次失去 LP，各立即發動一張支援。戰場中央上排為敵方卡背，下排為我方支援。灰色打叉代表已用，金框是我方下一張。點我方可查看順序，點敵方只顯示公開戰況。請在星港編輯牌組，開戰後鎖定。全軍效果只作用在當時在場的單位。'],
     ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或離場被動，不進墓地，也不扣 LP。'],
     ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
-    ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。'],
+    ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。矮人護商可用 0 SP 指定攻擊。'],
     ['星月升起','暗系攻擊 +6、速度 +1，含混色。主牌有噬月狼衛或銀夜公女，首回合自動升起星月，限 1 回合，不疊加。每 3 回合自然升起一次。鎖月使剩餘時間 +2，永夜帷幕從開牌回合起至少維持 3 回合。點半場上方的星月列查看剩餘時間。'],
     ['英雄開場','每個陣營都有英雄，只有英雄擁有開場技能。每次換回合先結算 SET 魔法，再由存活的英雄依當下 AG 從高到低各發動一次，同速隨機。召喚當下不發動。'],
     ['登場被動','從牌庫召喚時發動一次。換回合、移動與復活都不會重複發動。'],
@@ -1014,7 +1017,7 @@
     state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.7.0</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.8.0</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));

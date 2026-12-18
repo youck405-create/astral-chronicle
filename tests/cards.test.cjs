@@ -24,17 +24,17 @@ function foe(s,id='slime',cell=0){
 test('every group has heroes, all neutral units are heroes, openings skip ordinary units',()=>{
   for(const group of Object.keys(G.groups)){
     const units=G.unitIds.filter(id=>G.cards[id].faction===group);
-    assert.equal(units.filter(id=>G.cards[id].hero).length,group==='free'?units.length:2);
+    assert.equal(units.filter(id=>G.cards[id].hero).length,group==='free'?units.length:group==='moon'?3:2);
     for(const id of units){
       const s=game(id);place(s,id,1);s.queue=[];
       const result=G.resolve(s);
       assert.equal(result.events.filter(e=>e.opening).length,Number(G.cards[id].hero));
     }
   }
-  assert.equal(G.heroes.length,14);assert.equal(G.cards.titan.hero,true);
+  assert.equal(G.heroes.length,15);assert.equal(G.cards.titan.hero,true);
 });
-test('each of 36 unit cards has a valid LP effect that resolves once when losing LP',()=>{
-  assert.equal(Object.keys(G.supports).length,36);
+test('each of 38 unit cards has a valid LP effect that resolves once when losing LP',()=>{
+  assert.equal(Object.keys(G.supports).length,38);
   for(const id of G.unitIds){
     const k=G.cards[id].support,s=game('knight','oracle');
     assert.equal(G.supports[k][2],id);

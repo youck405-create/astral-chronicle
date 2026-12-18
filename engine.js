@@ -1,19 +1,19 @@
 (function (root) {
   "use strict";
   const factions={
-    holy:['神聖帝國','光','重甲守住前排，靠治療和補充 SP 穩定推進。'],
+    holy:['神聖王國','光','前排重甲守城，後排補給。城門衛士與星月帝國並肩作戰時，能把盾牆延伸至盟軍。'],
     moon:['星月帝國','暗','星月升起時，己方暗系攻擊 +6、AG +1。主牌有銀夜公女或噬月狼衛，首回合自動升起星月，效果不疊加。其後每逢第 3、6、9… 回合自然升起。'],
     beast:['烈陽部落','火','火影響力高於自身等級時升一階，每次擊倒敵人也升一階。每階攻擊 +4，最多兩階。'],
-    crystal:['水晶議會','水','施放魔法時水系攻擊 +3，連續回合施法時改為 +6，當回合有效。']
+    crystal:['颯瀾商會','水','跨陣營護航可取得 SP。施放魔法時水系攻擊 +3，連續回合施法時改為 +6，當回合有效。']
   };
   const cards={};
   function card(id,name,faction,cost,hp,atk,speed,range,armor,skill,text){
     cards[id]={id,name,faction,cost,hp,atk,speed,range,armor,skill,text,art:Object.keys(cards).length};
   }
-  // The order matches the two portrait sheets. IDs persist across releases.
-  card('sprite','星火精靈','beast',2,22,8,8,2,0,'星火突襲','登場回合攻擊 +5。');
-  card('knight','月影騎士','holy',3,38,10,5,1,0,'月盾','自身防禦 +3。');
-  card('mage','風語術士','crystal',3,25,14,7,3,0,'風刃','對射程內其餘敵人各造成 4 點傷害。');
+  // Deck identifiers remain stable across art and story revisions.
+  card('sprite','赤羽斥候','beast',2,22,8,8,2,0,'掠空','登場回合攻擊 +5。');
+  card('knight','城門衛士','holy',3,38,10,5,1,0,'共守城門','自身防禦 +3。同排其他星月帝國同伴防禦 +2，衛士效果不疊加。');
+  card('mage','風帆精靈','crystal',3,25,14,7,3,0,'風刃','對射程內其餘敵人各造成 4 點傷害。');
   card('cleric','晨曦祭司','holy',2,25,5,4,3,1,'晨光','攻擊前為損失生命最多的同伴回復 9 點，可治療自己。');
   card('archer','夜羽弓手','moon',2,19,9,7,3,0,'狙擊','普攻命中中、後排時傷害 +5。星月升起時也能狙擊前排。');
   card('lancer','緋龍槍姬','beast',3,32,12,6,2,0,'龍焰','目標生命剩一半以下時傷害 +10。');
@@ -23,36 +23,36 @@
   card('wolf','裂爪獸',null,0,32,9,5,1,0,'狂爪','自身生命剩一半以下時傷害 +5。');
   card('golem','幽光魔像',null,0,42,7,3,1,2,'岩甲','常駐防禦 2，每次受到攻擊減傷 2。');
   card('king','蝕日魔王',null,0,125,13,5,3,0,'日蝕','每 3 回合無視射程攻擊全體。生命剩一半以下時傷害 +4。');
-  card('marshal','聖壁軍團長','holy',3,43,8,3,1,3,'鐵壁','同排其他同伴防禦 +2，效果不重疊。');
-  card('oracle','天翼司令','holy',2,27,6,5,3,1,'聖光供給','偶數回合普攻時回復 1 SP。');
+  card('marshal','王盾軍團長','holy',3,43,8,3,1,3,'鐵壁','同排其他同伴防禦 +2，效果不重疊。');
+  card('oracle','王城司令','holy',2,27,6,5,3,1,'聖光供給','偶數回合普攻時回復 1 SP。');
   card('witch','月冕女巫','moon',3,24,12,6,3,0,'亡魂契約','我方墓地每有 1 張牌，攻擊 +3，最多 +12。');
   card('reaper','冥夜劍士','moon',2,22,12,5,1,0,'冥夜斬','離開戰場時對生命最低的敵人造成 12 點穿透傷害，敵方失去 2 SP。星月升起時改為 16 點傷害。');
-  card('spy','影縛密探','moon',2,18,10,8,2,0,'封影','登場回合普攻命中時，目標本回合停動，敵方失去 2 SP。星月升起時我方再獲得 1 SP。');
-  card('lion','赤鬃獅王','beast',3,35,14,5,1,1,'破陣','攻擊前排時傷害 +5。');
+  card('spy','媚魔密探','moon',2,18,10,8,2,0,'封影','登場回合普攻命中時，目標本回合停動，敵方失去 2 SP。星月升起時我方再獲得 1 SP。');
+  card('lion','赤鬃獅王','beast',3,35,14,5,1,1,'捨身破陣','普攻敵方前排時傷害 +9，命中後自身失去 3 HP，最低保留 1 HP。');
   card('fang','戰狼勇士','beast',2,24,10,7,1,0,'血戰','自身生命剩一半以下時攻擊 +8。');
-  card('tide','潮汐賢者','crystal',3,24,11,8,4,0,'潮汐推移','登場回合命中後，將目標推至同列後一個空格。蝕日魔王免疫。');
-  card('sage','晶律學士','crystal',2,23,9,8,4,0,'魔法連鎖','連續回合施放魔法卡時，額外攻擊 +6。');
-  card('frost','霜晶使者','crystal',2,27,10,9,3,2,'凝霜','命中的目標下回合 AG −3。');
+  card('tide','珠灣領航','crystal',3,24,11,8,4,0,'潮汐推移','登場回合命中後，將目標推至同列後一個空格。蝕日魔王免疫。');
+  card('sage','地精帳房','crystal',2,23,9,8,4,0,'兩地結算','連續回合施放魔法卡時，額外攻擊 +6。我方每多一種水以外的陣營，攻擊再 +2，最多 +6。');
+  card('frost','雪女綾商','crystal',2,27,10,9,3,2,'凝霜','命中的目標下回合 AG −3。');
   card('owl','時輪機鴞','free',1,14,5,8,3,0,'精密校準','我方有其他角色時攻擊 +2。');
   card('mech','鋼鐵衛兵','free',2,29,7,4,1,0,'合金裝甲','自身防禦 +2。');
   card('gun','魔導龍砲','free',3,22,15,3,4,0,'遠程砲擊','自身攻擊 +5。');
   card('whale','異界星鯨','free',4,42,13,5,3,1,'星海共鳴','攻擊增加四方影響力總和，最多 +6。');
-  card('twilight','日月聖騎','dual',3,36,12,5,1,2,'暮光壁壘','星月升起時防禦再 +3。');
+  card('twilight','日月聖騎','dual',3,36,12,5,1,2,'雙旗誓約','星月升起時防禦 +3。若另有神聖王國、星月帝國各一名單色同伴在場，自身攻擊 +5。');
   card('phoenix','焰翼騎士','dual',3,33,13,6,2,1,'鳳炎','每次升階使防禦 +1。');
-  card('aurora','極光聖使','dual',3,27,10,8,3,1,'光晶庇護','同排其他同伴防禦 +2，不重疊。');
+  card('aurora','金穗船醫','dual',3,27,10,8,3,1,'互市庇護','同排其他同伴防禦 +2，不重疊。');
   card('fiend','冥火戰獸','dual',4,36,16,6,1,1,'噬魂','我方墓地每張牌使攻擊 +2，星月升起時多計 1 張，最多 +8。');
-  card('veil','幽晶魔女','dual',3,25,13,8,4,0,'夜潮','星月升起時命中後排額外傷害 +8。');
-  card('wyrm','霜焰龍槍','dual',4,32,15,8,3,1,'冰焰連攜','每次施放魔法卡，本回合額外攻擊 +2。');
-  card('titan','日輪巨神','holy',5,61,21,4,3,3,'天軍','光系全員攻擊 +4，不疊加。');
-  card('judge','天秤裁決官','holy',3,27,10,7,3,1,'因果律','敵軍全體攻擊 −4、AG −1，不疊加。');
+  card('veil','夜潮歌姬','dual',3,25,13,8,4,0,'夜潮','星月升起時命中後排額外傷害 +8。');
+  card('wyrm','霜焰龍使','dual',4,32,15,8,3,1,'冰焰連攜','每次施放魔法卡，本回合額外攻擊 +2。');
+  card('titan','日輪聖王','holy',5,61,21,4,3,3,'王旗','光系全員攻擊 +4，不疊加。');
+  card('judge','王庭裁決官','holy',3,27,10,7,3,1,'因果律','敵軍全體攻擊 −4、AG −1，不疊加。');
   card('duchess','銀夜公女','moon',3,23,9,7,3,0,'夜廷','暗系全員攻擊 +3、AG +1，不疊加。');
   card('lycan','噬月狼衛','moon',2,29,9,5,1,1,'月化','星月升起時額外攻擊 +9、防禦 +3、AG +2。');
-  card('doll','魔偶少女','moon',3,22,9,7,3,0,'共鳴迴路','魔偶少女與複製體攻擊 +4，不疊加。');
-  card('chief','赤旗傭兵王','beast',3,38,10,5,1,1,'戰旗','火系全員攻擊 +3，不疊加。');
-  card('raider','荒原獵首','beast',3,23,8,8,2,0,'疾行','火系全員 AG +1，不疊加。');
-  card('cap','赤蕈巨靈','beast',3,57,3,3,1,1,'厚土','攻擊增加目前 HP 的四分之一，無條件捨去。');
-  card('cavalier','蒼晶騎士','crystal',3,26,14,8,2,0,'晶鋒陣','水系全員 AG +1，依在場水系人數 1／2／3 以上，攻擊 +3／5／7。不疊加。');
-  card('admiral','冥航提督','crystal',4,35,14,7,4,0,'逆風','敵軍全體 AG −2，不疊加。');
+  card('doll','星祈魔偶','moon',3,22,9,7,3,0,'共鳴迴路','星祈魔偶與複製體攻擊 +4，不疊加。');
+  card('chief','赤旗戰酋','beast',3,38,10,5,1,1,'戰旗','火系全員攻擊 +3，不疊加。');
+  card('raider','混血獵首','beast',3,23,8,8,2,0,'疾行','火系全員 AG +1，不疊加。');
+  card('cap','角岩巨衛','beast',3,57,3,3,1,1,'厚土','攻擊增加目前 HP 的四分之一，無條件捨去。');
+  card('cavalier','矮人護商','crystal',3,26,14,8,2,0,'護商陣','水系全員 AG +1，依在場水系人數 1／2／3 以上，攻擊 +3／5／7。不疊加。');
+  card('admiral','古木船長','crystal',4,35,14,7,4,0,'逆風','敵軍全體 AG −2，不疊加。');
   const magic={};
   function spell(id,name,faction,cost,text,aim='all'){
     magic[id]=cards[id]={id,name,faction,cost,text,aim,skill:'魔法',spell:true,
@@ -68,6 +68,8 @@
   spell('stop','零度時停','crystal',3,'場上敵軍本回合與下回合停止行動，蝕日魔王僅停本回合。');
   spell('break','星晶分解','crystal',2,'將一名 HP ≤ 20 的敵人直接送墓，回復 1 SP。蝕日魔王免疫。','foe');
   spell('wind','流風','crystal',1,'本回合我軍 AG +3、敵軍 AG −3。');
+  card('pact','守誓魔王','moon',4,39,14,4,2,2,'同袍契約','我方星月人防禦 +2。離開前排即失效。');
+  card('lantern','燈路妖精','crystal',2,18,6,7,3,0,'互市燈塔','我方有光、暗或火系同伴時，水系同伴 AG +1，含自身，不疊加。');
   // Keep the eight legacy loadout keys so an existing LP row still resolves in order.
   const supports={};
   const supportText={
@@ -82,6 +84,7 @@
     rally:n=>'我方全體永久 AG +1、攻擊 +'+n+'。'
   };
   for(const [id,name,kind,n,key=id] of [
+    ['pact','夜盟','shelter',6],['lantern','開市','signal',2],
     ['oracle','星泉','supply',3,'supply'],['marshal','神佑','bastion',2,'bastion'],
     ['cleric','續命','pulse',14,'pulse'],['chief','怒焰','flame',5,'flame'],
     ['witch','蝕月','drain',2,'drain'],['frost','霜縛','slow',3,'slow'],
@@ -100,23 +103,29 @@
     cards[id].support=key;
     supports[key]=[name,supportText[kind](n),id,kind,n];
   }
+  const world=typeof module==='undefined'?root.AstralWorld:require('./world.js');
+  for(const c of Object.values(cards)){
+    const [race,lore]=world.people[c.id]||[];
+    c.race=race;c.lore=lore;
+    c.art=world.artId(c.id);
+  }
   const presets=[];
   function preset(name,desc,list,support='supply bastion pulse flame shock'){
     const core=list.split(' ');
     presets.push({name,desc,deck:Array.from({length:15},(_,i)=>core[i%core.length]),support:support.split(' ')});
   }
-  preset('曙光軍團','司令先補 SP，軍團長守前線，巨神強化全軍。','oracle marshal cleric dawn knight titan aurora');
-  preset('天秤遠征軍','裁決官壓低敵軍能力，點格送墓，蓄力召喚巨神。','oracle judge verdict dawn titan marshal','supply slow drain bastion flame');
+  preset('曙光軍團','司令先補 SP，軍團長守前線，聖王強化光系。','oracle marshal cleric dawn knight titan aurora');
+  preset('雙旗守軍','城門衛士護住同排的狼衛，兩國同時在場時，日月聖騎獲得強化。','knight lycan twilight oracle cleric verdict witch','supply slow drain bastion flame');
   preset('銀月近衛','銀夜公女開局引月，夜羽弓手可狙擊全排，女巫接續星月。','duchess witch archer spy reaper twilight','rush supply flame drain shock');
   preset('蝕月狼群','噬月狼衛開局引月，前排觸發月化。用永夜帷幕或鎖月延續星月。','lycan night witch spy fiend reaper','supply rush drain flame shock');
-  preset('魔偶工坊','狼衛開局引月。魔偶少女召喚強化複製體，靈芯重啟復活暗系可回復 SP。','doll rebirth reaper witch mech archer lycan','supply pulse bastion rush flame');
-  preset('紅月夜宴','雙英雄共用首回合引月，不疊加。公女犧牲 LP 召喚暗系侍衛。','duchess night spy lycan reaper veil','flame rush supply pulse shock');
-  preset('赤旗傭兵團','靠火影響力、戰歌與傭兵王的主動技升階。','chief lion lancer blaze meteor phoenix','rush flame supply slow shock');
-  preset('荒原急襲','獵首一次帶兩名斥候，戰歌帶動全軍快攻。','raider sprite fang blaze meteor chief','flame rush pulse supply shock');
-  preset('熔岩蕈林','巨靈的 HP 越高，傷害越高。配合祭司治療。','cap fang cleric dawn blaze meteor','bastion pulse supply flame rush');
-  preset('蒼晶騎陣','晶騎士以零費指定攻擊集火，流風搶先手。','cavalier frost mage stop sage aurora wind','shock slow flame supply rush');
-  preset('幽海冥船','提督延遲敵軍，回溯送回牌庫，分解殘血敵人。','frost admiral return break tide sage','slow supply drain rush shock');
-  preset('凝時法陣','群體時停爭取兩回合，蓄力部署提督與霜焰龍槍。','sage stop mage admiral wyrm wind','supply slow rush bastion flame');
+  preset('魔偶工坊','狼衛開局引月。星祈魔偶召喚強化複製體，靈芯重啟復活暗系可回復 SP。','doll rebirth reaper witch mech archer lycan','supply pulse bastion rush flame');
+  preset('紅月夜宴','公女與狼衛引月不疊加，守誓魔王替同伴療傷。','duchess night spy lycan pact witch archer','flame rush supply pulse shock');
+  preset('赤旗戰團','靠火影響力、戰歌與戰酋的主動技升階。','chief lion lancer blaze meteor phoenix','rush flame supply slow shock');
+  preset('烈翼急襲','混血獵首一次帶兩名斥候，戰歌帶動全軍快攻。','raider sprite fang blaze meteor chief','flame rush pulse supply shock');
+  preset('角岩隘口','巨衛的 HP 越高，傷害越高。配合祭司治療。','cap fang cleric dawn blaze meteor','bastion pulse supply flame rush');
+  preset('海市護航','矮人護商以零費指定攻擊集火，流風搶先手。','cavalier frost mage stop sage aurora wind','shock slow flame supply rush');
+  preset('颯瀾商路','船長拖慢追兵，妖精與船醫異地通商，帳房結算運費。','lantern admiral tide sage return aurora frost break','slow supply drain rush shock');
+  preset('凝時法陣','群體時停爭取兩回合，蓄力部署船長與霜焰龍使。','sage stop mage admiral wyrm wind','supply slow rush bastion flame');
   preset('異界旅團','無陣營英雄支援混色隊伍。同名英雄可帶 3 張，在場限一。無陣營英雄只能重召。','mech owl gun whale twilight phoenix veil fiend aurora wyrm','supply flame rush bastion pulse');
   const validDeck=d=>Array.isArray(d)&&d.length===15&&d.every(id=>Object.hasOwn(cards,id)&&cards[id].cost&&d.filter(x=>x===id).length<=3)&&d.some(id=>!cards[id].spell);
   const validSupport=d=>Array.isArray(d)&&d.length===5&&new Set(d).size===5&&d.every(id=>Object.hasOwn(supports,id));
@@ -130,10 +139,11 @@
     fiend:{moon:2,beast:2},veil:{moon:1,crystal:2},wyrm:{beast:2,crystal:2}
   };
   const openings={
+    pact:['眾願同星','我方每名星月帝國單位回復 2 HP。星月升起時改為 4 HP。'],
     sunrise:['曙光壁壘','本回合自身防禦 +2，其他前排同伴防禦 +1，不疊加。'],
     lunar:['月之契約','本回合自身攻擊 +3。星月升起時另獲得 1 SP。'],
     banner:['赤旗號令','本回合我方火系全體攻擊 +2，不疊加。'],
-    current:['星潮領航','本回合我方水系 AG +1。剛翻開己方魔法時改為 +2，不疊加。'],
+    current:['潮路領航','本回合我方水系 AG +1。剛翻開己方魔法時改為 +2，不疊加。'],
     rush:['先鋒','本回合自身 AG +2。'],
     moonRush:['月下先鋒','本回合自身 AG +2。開場時若星月升起，額外 AG +4，合計 +6。'],
     guard:['守陣','本回合自身防禦 +2。'],
@@ -141,7 +151,8 @@
     repair:['修復','為其他同伴各回復 4 HP。']
   };
   const entries={
-    brood:['荒原突襲','最多特殊召喚兩名 12 HP 星火精靈衍生物，不觸發登場被動。'],
+    trade:['通行稅','我方已有光、暗或火系同伴時，回復 1 SP。'],
+    brood:['荒原突襲','最多特殊召喚兩名 12 HP 赤羽斥候衍生物，不觸發登場被動。'],
     clone:['鏡像','有空位時召喚一名 11 HP 魔偶複製體，星月升起時改為 16 HP。'],
     guard:['守陣','登場回合自身防禦 +2。'],
     rally:['鼓舞','登場回合自身攻擊 +3。'],
@@ -171,14 +182,15 @@
   };
   // The first effect is a round opening for heroes and a one-time entry for other units.
   const formations=[
-    'knight lancer marshal lion fang mech twilight phoenix fiend titan lycan chief cap cavalier',
+    'pact knight lancer marshal lion fang mech twilight phoenix fiend titan lycan chief cap cavalier',
     'mage witch aurora wyrm doll raider whale',
-    'cleric archer oracle sage frost owl gun veil judge duchess admiral'
+    'lantern cleric archer oracle sage frost owl gun veil judge duchess admiral'
   ];
   formations.forEach((ids,i)=>{
     for(const id of ids.split(' '))cards[id].position={axis:'row',index:i};
   });
   const timing={
+    pact:[null,'charge','mend'],lantern:['trade',null,null],
     titan:['guard','riposte','volley'],judge:['drain','heal','bind'],
     duchess:['drain','charge','feast'],lycan:['rush','riposte','burst'],doll:['clone',null,null],
     chief:['guard','charge','promote'],raider:['brood',null,'smash'],cap:[null,'heal','mend'],
@@ -198,7 +210,7 @@
     veil:[null,'drain','bind'], wyrm:[null,'slow','volley']
   };
   const heroSkills={
-    titan:'sunrise',judge:'repair',duchess:'lunar',lycan:'moonRush',chief:'banner',lion:'rally',
+    pact:'pact',titan:'sunrise',judge:'repair',duchess:'lunar',lycan:'moonRush',chief:'banner',lion:'rally',
     admiral:'current',sage:'repair',twilight:'guard',aurora:'repair',
     owl:'rush',mech:'guard',gun:'rally',whale:'repair'
   };
@@ -393,6 +405,7 @@
     switch(info(u).entry){
       case 'drain':s.enemySP=Math.max(0,s.enemySP-1);break;
       case 'repair':repair(s,u);break;
+      case 'trade':if(partners(s,u.side).size)s.sp++;break;
       case 'brood':escort(s,'sprite',2);break;
       case 'clone':escort(s,'doll',1);break;
     }
@@ -425,7 +438,14 @@
       u.opened=s.round;
       const changes=c.open==='repair'?repair(s,u):[];
       const allies=living(s,u.side);
-      if(c.open==='moonRush'){
+      if(c.open==='pact'){
+        const amount=moon(s,u.side)?4:2;
+        for(const ally of allies){
+          if(!belongs(ally,'moon'))continue;
+          const delta=Math.min(amount,info(ally).hp-ally.hp);
+          if(delta){ally.hp+=delta;changes.push({uid:ally.uid,delta});}
+        }
+      }else if(c.open==='moonRush'){
         // Snapshot the field after SET resolution. A mid-round lock does not replay the opening.
         u.moonRush=moon(s,u.side)?6:2;
       }else if(c.open==='sunrise'){
@@ -512,6 +532,7 @@
   }
   const fireRank=(s,u)=>Math.min(2,u.rank+Number((u.side?s.enemyLevels:s.levels).beast>=info(u).cost+1));
   const chain=(s,side)=>side?(s.enemySpellRound===s.round?s.enemyChain:0):(s.spellRound===s.round?s.chain:0);
+  const partners=(s,side)=>new Set(living(s,side).flatMap(u=>info(u).colors||[]).filter(k=>k!=='crystal'));
   function speed(s,u){
     let ag=info(u).speed+(u.ag||0)+(s.wind===s.round?(u.side===s.windSide?3:-3):0);
     ag-=Number(aura(s,'judge',1-u.side))+2*Number(aura(s,'admiral',1-u.side));
@@ -519,6 +540,7 @@
     if(timed(s,u,'moonRush'))ag+=u.moonRush??(moon(s,u.side)?6:2);
     if(u.lockAg)ag+=u.lockAg.filter(until=>until>=s.round).length;
     if(belongs(u,'crystal')&&aura(s,'cavalier',u.side))ag++;
+    if(belongs(u,'crystal')&&aura(s,'lantern',u.side)&&partners(s,u.side).size)ag++;
     if(u.current===s.round)ag+=chain(s,u.side)?2:1;
     if(belongs(u,'beast')&&aura(s,'raider',u.side))ag++;
     return Math.max(1,ag+(timed(s,u,'rush')?2:0)-(u.frozen===s.round?3:0));
@@ -589,7 +611,11 @@
     if(belongs(u,'moon')&&moon(s,u.side))value+=6;
     if(belongs(u,'beast'))value+=fireRank(s,u)*4;
     if(belongs(u,'crystal'))value+=Math.min(2,chain(s,u.side))*3;
-    if(u.id==='sage'&&inPosition(u)&&chain(s,u.side)>=2)value+=6;
+    if(u.id==='sage'&&inPosition(u))value+=2*partners(s,u.side).size+(chain(s,u.side)>=2?6:0);
+    if(u.id==='twilight'&&inPosition(u)){
+      const allies=living(s,u.side);
+      if(['holy','moon'].every(k=>allies.some(v=>info(v).faction===k)))value+=5;
+    }
     if(u.id==='witch'&&inPosition(u))value+=Math.min(4,s.grave[u.side].length)*3;
     if(u.id==='sprite'&&onEntry(s,u))value+=5;
     if(u.hp*2<=c.hp)value+=({wolf:5,king:4,fang:inPosition(u)?8:0}[u.id]||0);
@@ -598,6 +624,8 @@
   function defense(s,u){
     const shared=id=>living(s,u.side).some(v=>v!==u&&v.id===id&&inPosition(v)&&row(v.cell)===row(u.cell));
     let value=info(u).armor+(u.def||0)+(timed(s,u,'guard')||timed(s,u,'sunrise')?2:0)+Number(u.dawnGuard===s.round);
+    if(belongs(u,'moon')&&shared('knight'))value+=2;
+    if(info(u).race==='星月人'&&aura(s,'pact',u.side))value+=2;
     if(shared('marshal'))value+=2;
     if(shared('aurora'))value+=2;
     if(inPosition(u)){
@@ -737,10 +765,15 @@
       if(row(v.cell)===2&&u.id==='veil'&&inPosition(u)&&moon(s,u.side))damage+=8;
       if(u.id==='lancer'&&inPosition(u)&&v.hp*2<=info(v).hp){damage+=10;tags.push(c.skill);}
       if(u.id==='archer'&&inPosition(u)&&(row(v.cell)>0||moon(s,u.side))){damage+=5;tags.push(c.skill);}
-      if(u.id==='lion'&&inPosition(u)&&!row(v.cell)){damage+=5;tags.push(c.skill);}
+      const reckless=u.id==='lion'&&inPosition(u)&&!row(v.cell);
+      if(reckless){damage+=9;tags.push(c.skill);}
       const hit=Math.min(v.hp,Math.max(0,damage-defense(s,v)));
       v.hp-=hit;
       changes.push({uid:v.uid,delta:-hit});
+      if(reckless&&hit&&u.hp>1){
+        const loss=Math.min(3,u.hp-1);
+        u.hp-=loss;changes.push({uid:u.uid,delta:-loss});
+      }
       if(u.id==='spy'&&onEntry(s,u)&&hit){
         v.stun=s.round;
         const pool=u.side?'sp':'enemySP';
@@ -918,7 +951,7 @@
   }
   const resolve=(s,random=Math.random)=>advance(s,null,random,true);
   const autoAttack=(s,random=Math.random)=>advance(s,null,random,'normal');
-  const api={recoveryUsed,conditions,reviveCost,autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
+  const api={world,recoveryUsed,conditions,reviveCost,autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
     factions,groups,colors,openings,reactions,actions,quote,total,invest,deploy,advance,revive,release,revival,down,occupied,
     activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,movePreview,undefended,restHP,
     setSpell,spellTargets,speed,attack,defense,order,moon,moonLead,moonTurns,eclipse,targets,resolve};

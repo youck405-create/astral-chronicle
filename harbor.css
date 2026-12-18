@@ -268,3 +268,15 @@ body:not([data-screen=battle]) .sky{background:linear-gradient(#020c1da6,#02091e
 .overture small::after{transform:rotate(180deg)}
 @keyframes caption{0%{opacity:0;transform:translateY(8px)}18%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-5px)}}
 @media(max-width:365px){.title h2{font-size:clamp(16px,5.25vw,19px);letter-spacing:.06em}}
+
+.art.courts::before,.art.caravans::before{background-size:400% 400%;width:max(104cqw,79cqh)}
+.art.courts::before{background-image:url(assets/courts.webp)}
+.art.caravans::before{background-image:url(assets/caravans.webp)}
+.deckTools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.deckTools a{color:#ffe0a2;text-decoration:none}
+.lineage{display:inline-block;font:600 11px system-ui;padding:1px 5px;border:1px solid #b8d0fc52;border-radius:4px;color:#dce9ff;margin-left:6px}
+.homeland,.legend{margin:10px 0;background:linear-gradient(100deg,#253d5c9c,#1119324d);border-left:2px solid var(--accent,#dcc08d);padding:10px 12px;border-radius:0 7px 7px 0}
+.homeland strong{display:block;color:var(--accent);font:600 17px var(--serif);margin-bottom:4px}
+.homeland p,.legend{font:500 14px/1.65 var(--serif);color:#e1ebff}
+.factionIntro summary{cursor:pointer;color:var(--accent);padding:4px 0 10px;font-size:14px}
+.factionIntro .homeland strong{display:none}

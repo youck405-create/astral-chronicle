@@ -17,7 +17,7 @@ test('13 loadouts all have 15+5, and complete skill and portrait data',()=>{
     assert.equal(s.deck.length,15);assert.equal(s.support[0].length,5);
     assert.equal(s.pending.length+enemy(s).length,15);
   }
-  assert.equal(G.unitIds.length,36);assert.equal(Object.keys(G.magic).length,10);
+  assert.equal(G.unitIds.length,38);assert.equal(Object.keys(G.magic).length,10);
   for(const id of G.unitIds){
     const c=G.cards[id];
     assert.equal(!!c.open,c.hero);assert.ok(!c.react||G.conditions[c.trigger]);assert.equal(G.supports[c.support][2],id);
@@ -26,7 +26,7 @@ test('13 loadouts all have 15+5, and complete skill and portrait data',()=>{
     assert.ok((!c.active||G.actions[c.active])&&(!c.react||G.reactions[c.react])&&c.skill&&c.text);
     assert.equal(!!c.trigger,!!c.react);
   }
-  assert.equal(new Set(Object.values(G.cards).map(c=>c.art)).size,52);
+  assert.equal(new Set(Object.values(G.cards).map(c=>c.art)).size,54);
   assert.throws(()=>G.start(0,['knight']));
   assert.equal(G.validDeck(Array(15).fill('mage')),false);
   assert.equal(G.validSupport(Array(5).fill('shock')),false);
