@@ -261,6 +261,9 @@
   const cells=Array.from({length:9},(_,i)=>i);
   const row=cell=>Math.floor(cell/3);
   const info=u=>cards[u.id];
+  // A heal capped by max HP still needs its recovery cue when the actual delta is zero.
+  const isHealing=change=>change.delta>0||change.healing===true;
+  const hpText=change=>change.delta===0&&isHealing(change)?'補 0':(change.delta>0?'+':'')+change.delta;
   const living=(s,side)=>s.units.filter(u=>u.side===side&&u.hp>0);
   const at=(s,side,cell)=>living(s,side).find(u=>u.cell===cell);
   const vacant=(s,side,cell)=>cells.includes(cell)&&!at(s,side,cell)&&!down(s,side,cell);
@@ -523,7 +526,7 @@
     const changes=[];
     for(const [v,n] of delta){
       const before=v.hp;v.hp=Math.max(0,Math.min(info(v).hp,before+n));
-      changes.push({uid:v.uid,delta:v.hp-before});
+      changes.push({uid:v.uid,delta:v.hp-before,healing:n>0});
     }
     emit({label:'開牌　'+labels.join(' ／ '),changes,shown});
     hurtResponses(s,changes,emit);
@@ -725,7 +728,7 @@
     if(key==='flow')s[v.side?'enemySP':'sp']++;
     else if(key==='heal'){
       const delta=Math.min(3,info(v).hp-v.hp);
-      v.hp+=delta;changes.push({uid:v.uid,delta});
+      v.hp+=delta;changes.push({uid:v.uid,delta,healing:true});
     }else if(key==='riposte'){
       const hit=Math.min(4,source.hp);
       source.hp-=hit;changes.push({uid:source.uid,delta:-hit});
@@ -879,9 +882,9 @@
     if(state.result)return null;
     const s=structuredClone(state),events=[];
     function emit(event){
-      const details=event.changes.map(({uid,delta})=>{
-        const u=s.units.find(x=>x.uid===uid);
-        return info(u).name+' '+(delta>0?'+':'')+delta+(u.hp?'':'（倒下）');
+      const details=event.changes.map(change=>{
+        const u=s.units.find(x=>x.uid===change.uid);
+        return info(u).name+' '+hpText(change)+(u.hp?'':'（倒下）');
       });
       events.push({...event,log:event.label+'　'+details.join('、'),snapshot:structuredClone(s)});
     }
@@ -951,7 +954,7 @@
   }
   const resolve=(s,random=Math.random)=>advance(s,null,random,true);
   const autoAttack=(s,random=Math.random)=>advance(s,null,random,'normal');
-  const api={world,recoveryUsed,conditions,reviveCost,autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
+  const api={isHealing,hpText,world,recoveryUsed,conditions,reviveCost,autoAttack,cards,unitIds,heroes,entries,inPosition,remaining,pool,presets,supports,validDeck,validSupport,blocked,canPlay,fireRank,
     factions,groups,colors,openings,reactions,actions,quote,total,invest,deploy,advance,revive,release,revival,down,occupied,
     activeTargets,targeted,stages,magic,rows,cells,row,info,living,at,vacant,start,summon,movePreview,undefended,restHP,
     setSpell,spellTargets,speed,attack,defense,order,moon,moonLead,moonTurns,eclipse,targets,resolve};

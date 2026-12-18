@@ -395,3 +395,33 @@ test('openings use current AG after SET with randomized ties, frozen before hero
   b.frozen=2;
   assert.deepEqual(G.resolve(s,()=>0).events.filter(e=>e.opening).map(e=>e.ag),[11,8]);
 });
+test('R6 Dawn distinguishes full HP from a blocked hit on either side',()=>{
+  for(const side of [0,1]){
+    const s=battle('knight','oracle');
+    s.round=5;
+    const a=G.deploy(s,'knight',0);s.played=null;
+    const b=G.deploy(s,'oracle',1);
+    const hurt=side?foe(s,'slime',1):a,full=side?foe(s,'imp',4):b;
+    hurt.hp-=10;
+    s.set[side]={id:'dawn'};s.queue=[];
+    const r=G.resolve(s),e=r.events.find(e=>e.shown);
+    assert.equal(r.state.round,6);
+    assert.equal(e.changes.length,2);
+    assert.equal(e.changes.every(G.isHealing),true);
+    assert.deepEqual(e.changes.map(G.hpText),['+10','補 0']);
+    assert.ok(e.log.includes(G.info(full).name+' 補 0'));
+    for(const unit of [hurt,full]){
+      assert.equal(G.at(r.state,side,unit.cell).hp,G.info(unit).hp);
+    }
+  }
+});
+test('a healing reaction at full life is recovery, while a blocked normal attack is not',()=>{
+  const s=battle('cleric');
+  const v=G.deploy(s,'cleric',1);
+  const target=foe(s);target.def=30;
+  s.queue=[v.uid];
+  const [hit]=G.advance(s,{type:'attack',uid:v.uid}).events[0].changes;
+  assert.ok(hit.delta===0&&!G.isHealing(hit));
+  const react=G.advance(s,{type:'standby',uid:v.uid}).events.find(e=>e.trigger===v.uid);
+  assert.equal(G.hpText(react.changes[0]),'補 0');
+});

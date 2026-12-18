@@ -1017,7 +1017,7 @@
     state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.8.0</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.8.1</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
@@ -1058,13 +1058,14 @@
   function strike(origin,targets) {
     if(!origin || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const rect=origin.getBoundingClientRect(), x=rect.left+rect.width/2, y=rect.top+rect.height*.4;
-    for(const {uid,delta} of targets) {
+    for(const change of targets) {
+      const {uid}=change;
       const el=document.querySelector('.unit[data-unit="'+uid+'"]');
       if(!el||el===origin)continue;
       const end=el.getBoundingClientRect(), dx=end.left+end.width/2-x, dy=end.top+end.height*.4-y;
       const line=document.createElement('i'), angle=' rotate('+Math.atan2(dy,dx)+'rad)';
       line.className='streak';
-      Object.assign(line.style,{left:(x-54)+'px',top:y+'px',color:delta>0?'#7dffca':origin.closest('#enemy')?'#ff6f83':'#86e8ff'});
+      Object.assign(line.style,{left:(x-54)+'px',top:y+'px',color:G.isHealing(change)?'#7dffca':origin.closest('#enemy')?'#ff6f83':'#86e8ff'});
       document.body.append(line);
       const fx=line.animate([{transform:'translate(0,0)'+angle,opacity:.4},
         {transform:'translate('+dx+'px,'+dy+'px)'+angle,opacity:1}],{duration:170/profile.rate,easing:'ease-in'});
@@ -1142,15 +1143,16 @@
     }
     strike(lead,event.changes);
     await delay(180);
-    play(event.direct?'direct':event.from!=null?'step':event.rest||event.changes.some(x=>x.delta>0)?'heal':
+    play(event.direct?'direct':event.from!=null?'step':event.rest||event.changes.some(G.isHealing)?'heal':
       event.shown||event.opening||event.trigger?'skill':event.actor?'hit':720);
-    for(const {uid,delta} of event.changes) {
+    for(const change of event.changes) {
+      const {uid,delta}=change,healing=G.isHealing(change);
       const u=s.units.find(x=>x.uid===uid), el=document.querySelector('.unit[data-unit="'+uid+'"]');
       if(!el)continue;
-      el.classList.add(!u.hp?'down':delta>0?'recover':'hit');
+      el.classList.add(!u.hp?'down':healing?'recover':'hit');
       const pop=document.createElement('span');
-      pop.className='popup'+(delta>0?' heal':'');
-      pop.textContent=delta===0?'格擋':(delta>0?'+':'')+delta;
+      pop.className='popup'+(healing?' heal':'');
+      pop.textContent=delta===0&&!healing?'格擋':G.hpText(change);
       el.append(pop);
       el.querySelector('.life').innerHTML=icon('heart')+u.hp+' / '+G.info(u).hp;
       const bar=el.querySelector('.hp i');
