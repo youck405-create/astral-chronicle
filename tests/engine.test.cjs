@@ -196,8 +196,8 @@ test('fixed night, fire ranks, HP scaling and special summon effects',()=>{
     assert.equal(a.deck.length,0);
   }
 });
-test('13 decks can complete 5 stages, no duplicate slots or negative resources',()=>{
-  for(const p of G.presets)for(let i=0;i<5;i++){
+test('13 decks can finish all 40 battles, no duplicate slots or negative resources',()=>{
+  for(const p of G.presets)for(let i=0;i<G.stages.length;i++){
     let s=G.start(i,p.deck,p.support);
     assert.ok(s.pending.every(id=>s.pending.filter(x=>x===id).length<=3));
     for(let n=0;!s.result&&n<60;n++){

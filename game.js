@@ -33,11 +33,12 @@
   }
   const mini=id=>'<span class="mini">'+art(id)+'</span>';
   const pad=n=>String(n).padStart(2,'0');
-  const key='astral.campaign.v4';
+  const {routes}=window.Chronicle;
+  const key='astral.campaign.v5',legacyKeys=['astral.campaign.v4','astral.campaign.v3','astral.campaign.v2'];
   const first=G.presets[0];
-  let profile={deck:first.deck.slice(),support:first.support.slice(),best:{},rate:1,sound:true,music:true,avatar:'oracle',owned:['oracle','knight'],credits:0,wins:0,games:0,guild:'',claim:''};
+  let profile={deck:first.deck.slice(),support:first.support.slice(),cleared:{},rate:1,sound:true,music:true,avatar:'oracle',owned:['oracle','knight']};
   let state=G.start(),history=[],logs=[],tab='holy',draft,backup,focusSlot,chosen=-1;
-  let busy=false,persistent=true,modal='',saved=false,migrated=false;
+  let busy=false,persistent=true,modal='',saved=false;
   const scenery=window.Voyage;
   const main=document.querySelector('main');
   let screen='title',excursion=null,atlasGroup='holy';
@@ -61,14 +62,14 @@
     mix();
   }
   const underway=()=>!!(state.locked||state.round>1||state.played||history.length||state.queue);
-  const destination=()=>state.result==='win'&&state.stage<G.stages.length-1?state.stage+1:state.stage;
+  const progress=()=>Object.keys(profile.cleared).length;
   function refreshPort(){
-    const i=destination(),j=Object.keys(profile.best).length;
-    const win=profile.games?Math.round(profile.wins*100/profile.games)+'%':'—';
-    $('passport').innerHTML='<span class="portraitCoin">'+art(profile.avatar)+'</span><span><b>星界旅人</b><em>Lv. '+(j+1)+'</em><small>航程 '+j+' / 5　勝率 '+win+'</small></span>';
+    const j=progress();
+    const i=state.result==='win'?(G.stages[state.stage].boss?G.stages.findIndex((_,k)=>!profile.cleared[k]):state.stage+1):state.stage;
+    $('passport').innerHTML='<span class="portraitCoin">'+art(profile.avatar)+'</span><span><b>星界旅人</b><small>篇章 '+j+' / 40</small></span>';
     $('jukebox').innerHTML=icon(profile.music||profile.sound?'sound':'mute');
     $('replay').innerHTML=icon('replay');
-    $('destination').textContent=pad(i+1)+'　'+G.stages[i].name+(!state.result&&underway()?' ・ 續戰':'');
+    $('destination').textContent=i<0?'終幕 ・ 四方歸航':underway()||j?G.stages[i].name+(!state.result&&underway()?' ・ 續戰':''):'失落的一日 ・ 四大陣營';
   }
   function portraits(){
     show('avatars','選擇旅人頭像','<p class="sub">英雄單位</p><div class="portraits">'+G.heroes.map(id=>
@@ -100,13 +101,8 @@
     if(state.result)result();
   }
   function recordFinish(){
-    if(!state.result||state.counted)return;
-    state.counted=true;
-    profile.games++;
-    if(state.result==='win'){
-      profile.wins++;
-      if(!excursion)profile.best[state.stage]=Math.min(profile.best[state.stage]||Infinity,state.round);
-    }
+    if(state.pvp&&state.result)state.counted=true;
+    if(!excursion&&state.result==='win')profile.cleared[state.stage]=true;
   }
   function pairing(){
     disconnect();
@@ -253,38 +249,38 @@
       new Set(s.units.map(u=>u.uid)).size===s.units.length&&new Set([...s.units,...s.closed].map(u=>u.cell+9*u.side)).size===s.units.length+s.closed.length;
   }
   try{
-    const data=JSON.parse(localStorage.getItem(key)||localStorage.getItem('astral.campaign.v3')||localStorage.getItem('astral.campaign.v2'));
+    const current=localStorage.getItem(key);
+    const data=JSON.parse(current||legacyKeys.map(k=>localStorage.getItem(k)).find(Boolean)||'null');
     if(data?.profile){
       const p=data.profile;
-      if(typeof p.music==='boolean'){profile.music=p.music;profile.sound=p.sound===true;}
+      if(typeof p.music==='boolean')profile.music=p.music;
+      if(typeof p.sound==='boolean')profile.sound=p.sound;
       if(Array.isArray(p.owned))profile.owned=[...new Set([...profile.owned,...p.owned.filter(id=>badges.includes(id))])];
       if(G.heroes.includes(p.avatar)||profile.owned.includes(p.avatar))profile.avatar=p.avatar;
-      if(G.colors.includes(p.guild))profile.guild=p.guild;
-      for(const k of ['wins','games','credits'])if(Number.isSafeInteger(p[k])&&p[k]>=0)profile[k]=p[k];
-      if(typeof p.claim==='string')profile.claim=p.claim;
       if([1,2,3].includes(p.rate))profile.rate=p.rate;
-      G.stages.forEach((_,i)=>{const r=p.best?.[i];if(Number.isSafeInteger(r)&&r>0)profile.best[i]=r;});
-      if(G.validDeck(p.deck)&&G.validSupport(p.support)&&valid(data.state)){
-        profile.deck=p.deck;profile.support=p.support;state=data.state;
-        if(Array.isArray(data.logs))logs=data.logs.filter(x=>Number.isSafeInteger(x?.round)&&typeof x.text==='string').slice(-120);
-        if(Array.isArray(data.history))history=data.history.filter(x=>valid(x?.state)&&!x.state.result&&x.length>=0&&x.state.stage===state.stage&&x.state.round===state.round&&Number.isInteger(x.length)).slice(-30);
-        if(!underway()&&!state.result&&state.moonLead===undefined){
-          state.moonLead=G.moonLead(state.deck);
-          if(state.moonLead)state.night=1;
-        }
-        saved=state.round>1||state.played||history.length||state.queue;
-      }else if(Array.isArray(p.deck)&&p.deck.length===4&&p.deck.every(id=>G.unitIds.includes(id))){
+      if(G.validDeck(p.deck))profile.deck=p.deck;
+      else if(Array.isArray(p.deck)&&p.deck.length===4&&p.deck.every(id=>G.unitIds.includes(id))){
         const expanded=[...p.deck,...first.deck].slice(0,15);
         if(G.validDeck(expanded))profile.deck=expanded;
-        const stage=data.state?.stage;
-        state=G.start(Number.isInteger(stage)&&G.stages[stage]?stage:0,profile.deck,profile.support);
-        migrated=true;
       }
+      if(G.validSupport(p.support))profile.support=p.support;
+      // Only the current volume can provide progress or an in-flight battle.
+      if(current)G.stages.forEach((st,i)=>{
+        if(p.cleared?.[i]===true&&(st.no===1||profile.cleared[i-1]))profile.cleared[i]=true;
+      });
+      if(current&&valid(data.state)&&!data.state.pvp&&(G.stages[data.state.stage].no===1||profile.cleared[data.state.stage-1])){
+        state=data.state;
+        if(Array.isArray(data.history))history=data.history.filter(x=>valid(x?.state)&&!x.state.result&&x.state.stage===state.stage&&x.state.round===state.round).slice(-30).map(x=>({state:x.state,length:0}));
+        saved=underway();
+      }else state=G.start(0,profile.deck,profile.support);
     }
   }catch{/* Keep a playable default if storage is unavailable. */}
   function save() {
-    try { localStorage.setItem(key,JSON.stringify({profile,...(excursion?.campaign||{state,logs,history})})); }
-    catch { persistent=false; }
+    try {
+      const solo=excursion?.campaign||{state,history};
+      localStorage.setItem(key,JSON.stringify({profile,state:solo.state,history:solo.state.result?[]:solo.history}));
+      for(const k of legacyKeys)localStorage.removeItem(k);
+    } catch { persistent=false; }
   }
   function record(text,round=state.round){logs.push({round,text});}
   function configure(){
@@ -324,11 +320,12 @@
     $('cue').scrollTop=0;
   }
   function moonSource(s,side){
-    const lead=side?s.enemyMoonLead:s.moonLead;
-    if(s.round===1&&lead&&G.cards[lead]?.startMoon)return side?'英雄引月':G.cards[lead].name+'・開局引月';
     if((side?s.enemyNight:s.night)>=s.round){
       const source=side?s.enemyMoonSource:s.moonSource;
-      return source==='lock'?'月冕女巫・鎖月':source==='night'?'永夜帷幕':'魔法或主動技能';
+      if(source==='lock')return '月冕女巫・鎖月';
+      if(source==='night')return '永夜帷幕';
+      const lead=side?s.enemyMoonLead:s.moonLead;
+      return lead?'特殊技能・引月':'引月或魔法';
     }
     return '每 3 回合自然升起';
   }
@@ -359,8 +356,8 @@
     show('moon','星月升起','<div class="item">'+mini('night')+'<span><b>'+(side?'敵方':'我方')+'半場　剩 '+n+' 回合</b>'+
       '<span class="sub">'+moonSource(state,side)+'，持續至第 '+(state.round+n-1)+' 回合結束。</span></span></div>'+
       '<p class="bill">此半場的暗系單位攻擊 +6、速度 +1，包含混色卡。已排定的行動順序不變。</p>'+
-      '<p class="desc">主牌編入銀夜公女或噬月狼衛，第 1 回合免費引月。每逢第 3、6、9… 回合，雙方自然升起 1 回合。</p>'+
-      '<p class="desc">鎖月立即生效至下回合結束。永夜帷幕從開牌回合起持續 3 回合。多個來源取最晚結束時間，加成不疊加。</p>');
+      '<p class="desc">主牌有銀夜公女或噬月狼衛，首回合觸發引月，只持續 1 回合，不疊加。每逢第 3、6、9… 回合，雙方自然升起 1 回合。</p>'+
+      '<p class="desc">鎖月讓星月剩餘回合 +2，未升起時從本回合起算。永夜帷幕從開牌起至少維持 3 回合。星月的攻擊和速度加成不會翻倍。</p>');
   }
   $('allyMoon').onclick=()=>moonInfo(0);
   $('enemyMoon').onclick=()=>moonInfo(1);
@@ -451,8 +448,8 @@
   }
   function render(message){
     const s=state,stage=G.stages[s.stage],turn=!s.control&&s.queue&&G.order(s)[0];
-    document.body.classList.toggle('boss',s.stage===4);
-    $('stage').textContent='星界爭霸 ・ '+pad(s.stage+1)+' / 05';
+    document.body.classList.toggle('boss',stage.boss&&!excursion);
+    $('stage').textContent=G.factions[routes[stage.route].key][0]+' ・ '+pad(stage.no)+' / 10';
     $('chapter').textContent=stage.name;
     $('map').style.visibility=$('reset').style.visibility=excursion?'hidden':'';
     if(excursion){
@@ -545,11 +542,11 @@
   function summary(c){
     if(c.spell)return '<span class="sub"><b>魔法</b>　'+c.text+'</span>';
     const extra=[];
-    if(c.startMoon)extra.push('開局引月');
     if(c.open)extra.push('開場 '+G.openings[c.open][0]);
     if(c.entry)extra.push('登場 '+G.entries[c.entry][0]);
     if(c.active)extra.push('主動 '+G.actions[c.active][0]+' '+G.actions[c.active][1]+' SP');
     if(c.react)extra.push('反應 '+G.reactions[c.react][0]);
+    if(c.special?.invokeMoon)extra.push('特殊 引月');
     return '<span class="sub"><b>'+traitType(c)+' ・ '+c.skill+'</b>　'+c.text+'</span>'+
       (extra.length?'<span class="sub">'+extra.join(' ／ ')+'</span>':'');
   }
@@ -602,7 +599,6 @@
       if(!u?.side)lines.push(['支援技能',support+' · LP 1','輪到此卡扣 LP 時，'+description]);
       if(c.open){
         const [title,text]=G.openings[c.open];
-        if(c.startMoon)lines.push(['開場技能','開局引月','編入主牌即生效。第 1 回合己方星月升起，免 SP、無須上場，多張不疊加。']);
         lines.push(['開場技能',title,'回合開始時，'+text.replace(/^本回合/,'')]);
       }
     }
@@ -621,6 +617,7 @@
     if(c.react)lines.push(['反應技能',react,G.conditions[c.trigger]+'，'+reactText+'每回合限一次。'+(used?'（已發動）':'')]);
     const special=c.special;
     if(!u?.token&&special){
+      if(special.invokeMoon)lines.push(['特殊技能','引月','編入主牌，首回合自動升起星月。只持續 1 回合。無須召喚，同名或不同名的引月皆不疊加。']);
       if(special.rebirth)lines.push(['特殊技能','重生','原地復活消耗 0 SP，仍須使用一張同名主牌。']);
       if(special.rider)lines.push(['特殊技能','騎射','手動普攻、直攻或使用攻擊型主動技後，可移動一次或留在原位。']);
       if(special.recycle){
@@ -653,7 +650,7 @@
     if(G.cards[id].spell)return spellInfo(id);
     const c=G.cards[id];
     let html=face(c,u);
-    if(id==='king')html+='<p class="bill">第五關首領。免疫天秤裁決、星晶分解、潮汐回溯與推移，零度時停只影響一回合。</p>';
+    if(id==='king')html+='<p class="bill">各篇終章首領。免疫天秤裁決、星晶分解、潮汐回溯與推移，零度時停只影響一回合。</p>';
     if(!c.cost)html+='<p class="desc"><b>'+c.skill+'</b>　'+c.text+'</p>';
     if(c.cost)html+=skillBook(c,u);
     if(c.colors?.includes('moon')){
@@ -665,6 +662,11 @@
     if(c.colors?.includes('crystal'))html+='<p class="sub">施法回合攻擊 +3，連續回合施法改為 +6。</p>';
     if(c.hero)html+='<p class="sub">同名英雄可編 3 張，己方場上限 1 名。'+
       (c.faction==='free'?'無陣營英雄倒下直接入墓，不能復活，可用另一張同名牌重新召喚。':'蓋牌也占名額，可用同名牌原地復活。')+'</p>';
+    if(u?.lockAg?.some(end=>end>=state.round)){
+      const active=u.lockAg.filter(end=>end>=state.round);
+      html+='<p class="moonHint">鎖月　AG +'+active.length+'（本回合）'+
+        (active.some(end=>end>state.round)?'，下回合 AG +'+active.filter(end=>end>state.round).length:'')+'</p>';
+    }
     if(u?.token)html+='<p class="sub">衍生物・不觸發被動，倒下不扣 LP。</p>';
     if(u?.stop>=state.round)html+='<p>停動至第 '+u.stop+' 回合結束</p>';
     if(u){
@@ -728,6 +730,7 @@
   }
   function deck(){
     const preset=G.presets.find(p=>p.deck.join()===draft.join()&&p.support.join()===backup.join());
+    const invokes=G.moonLead(draft);
     const dirty=draft.join()!==profile.deck.join()||backup.join()!==profile.support.join();
     const slots=backup.map((k,i)=>{
       const [name,,id]=G.supports[k];
@@ -736,6 +739,7 @@
     show('deck','編輯牌組',button('卡牌圖鑑','atlas','',false,'secondary atlasBtn')+
       '<div class="supportEdit"><b>LP 支援區　5 張</b><p class="sub">每失去 1 LP 從左到右發動一張。點卡可替換或交換順序。</p><div class="grid5">'+slots+'</div></div>'+
       (underway()&&!state.result?'<p class="bill">進行中的劇情牌組已鎖定。變更只用於新戰鬥。</p>':'')+
+      (invokes?'<p class="moonHint" id="moonPreview">☾ 引月　首回合升起星月，不疊加</p>':'')+
       '<p class="sub">主牌　點選一格換牌，同名最多 3 張</p><div class="grid5">'+draft.map((id,i)=>compact(id,i,true)).join('')+'</div>'+
       '<p class="desc"><b>'+(preset?preset.name:'自訂牌組')+'</b>　'+(preset?preset.desc:'可自由混搭單位與魔法。')+'</p>'+
       '<div class="row fixed">'+button('13 套預組','presets','',false,'secondary')+button('儲存牌組','apply','',!dirty)+'</div>');
@@ -768,38 +772,79 @@
     show('catalog','換牌 ・ '+G.cards[draft[chosen]].name,'<div class="tabs">'+tabs+'</div><p class="desc">'+G.groups[tab][2]+'</p>'+list.join('')+'<div class="row fixed">'+button('返回組牌','editor')+'</div>');
   }
   function openMap(){
-    show('map','單人劇情','<p>四大陣營為了星門的掌控權，在群星之下開戰。</p>'+G.stages.map((st,i)=>{
-      const locked=i>0&&!profile.best[i-1], best=profile.best[i];
-      return button(mini(st.start[1])+'<span><b>'+pad(i+1)+'　'+st.name+'</b><span class="sub">'+(locked?'通過前一關後開放':i===state.stage&&!state.result&&underway()?'繼續第 '+state.round+' 回合 ・ 牌組已鎖定':best?'最佳紀錄・'+best+' 回合':i===state.stage?'目前關卡':'尚未通關')+'</span>'+(locked?'':'<span class="sub">'+st.story+'</span>')+'</span>'+icon(locked?'lock':best?'tick':'go'),'stage',i,locked,'item '+(i===state.stage?'selected':''));
-    }).join(''));
+    if(excursion)return;
+    const n=progress(),running=underway()&&!state.result;
+    show('routes','單人劇情',
+      '<div class="volume"><small>星曆 712 年　／　第一卷</small><strong>失落的一日</strong><b>'+n+' / 40</b><p>六月十二日的下一天，是十四日。<br>四份證詞，能否補回消失的那一天？</p></div>'+
+      (running?button('續戰　'+G.stages[state.stage].name+' ・ 第 '+state.round+' 回合','resume'):'')+
+      (n===40?button('閱讀終幕　四方歸航','finale'):'')+
+      '<div class="routes">'+routes.map((r,j)=>{
+        const done=G.stages.filter((st,i)=>st.route===j&&profile.cleared[i]).length;
+        return button('<span class="figure">'+art(r.hero)+'</span><span><small>'+G.factions[r.key][0]+' ・ '+G.cards[r.hero].name+'</small><strong>'+r.title+'</strong><em>'+done+' / 10</em></span>'+icon('go'),'route',j,false,'routecard '+r.key);
+      }).join('')+'</div><p class="sub endnote">'+(n===40?'四份證詞已齊。':'各篇可自由選讀，通過全 40 章解鎖終幕。')+'</p>');
   }
-  function confirmStage(i) {
-    if(i===state.stage && modal==='map' && !state.result)return screen==='port'?embark():hide();
-    show('confirm',i===state.stage?'重新挑戰':'切換關卡','<p>將從「'+G.stages[i].name+'」的第一回合開始。本局進度會重置，保留編隊和通關紀錄。</p><div class="row">'+button('取消','cancel','',false,'secondary')+button('確定開始','start',i)+'</div>');
+  const unlocked=i=>!!G.stages[i]&&(G.stages[i].no===1||!!profile.cleared[i-1]);
+  function chapters(j){
+    const r=routes[j];
+    if(!r||excursion)return;
+    show('chapters',G.factions[r.key][0],'<div class="cast '+r.key+'">'+mini(r.hero)+'<div><strong>'+r.title+'</strong><p>'+r.hook+'</p></div></div>'+
+      G.stages.map((st,i)=>{
+        if(st.route!==j)return '';
+        const locked=!unlocked(i),clear=profile.cleared[i],active=state.stage===i&&underway()&&!state.result;
+        return button('<em>'+pad(st.no)+'</em><b>'+st.name+'</b><span>'+(active?'續戰':clear?'已通關':locked?'未解鎖':st.boss?'首領戰':'挑戰')+'</span>'+icon(locked?'lock':clear?'tick':'go'),active?'resume':'stage',i,locked,'chapterRow '+r.key+(!locked&&(!clear||active)?' current':''));
+      }).join('')+'<div class="row">'+button('陣營一覽','map','',false,'secondary')+'</div>');
+    const row=$('content').querySelector('.current');
+    if(row&&row.offsetTop+row.offsetHeight>$('panel').clientHeight)$('panel').scrollTop=row.offsetTop-$('panel').clientHeight*.5;
   }
-  function start(i) {
-    hide(); state=G.start(i,profile.deck,profile.support); history=[]; logs=[]; record(G.stages[i].story);
-    state.locked=true;save();
-    if(screen==='battle'){
-      for(const land of document.querySelectorAll('.territory'))land.classList.remove('moonlit','rising');
-      render();if(!state.moonLead)play();
-    }else embark();
-    if(i===G.stages.length-1){
-      const boss=document.querySelector('[data-king]');
-      boss?.classList.add('arrive');
-      cue('蝕日魔王降臨・每 3 回合全體攻擊');
-    }
+  function readScene(i,part='before',line=0){
+    const final=part==='finale',after=part==='after';
+    if(excursion||(final?progress()!==40:!unlocked(i)||(after&&!profile.cleared[i])))return;
+    const st=G.stages[i],r=final?null:routes[st.route],script=final?window.Chronicle.epilogue:st[part];
+    if(!script?.[line])return;
+    const [speaker,words]=script[line],last=line===script.length-1;
+    const nav=n=>[i,part,n].join(',');
+    const next=(!last?['下一句','line',nav(line+1)]:final?['返回星港','port','']:!after?['準備對戰','loadout',i]:
+      !st.boss?['下一章','stage',i+1]:progress()===40?['閱讀終幕','finale','']:['陣營一覽','map','']);
+    const face=speaker||(final?'whale':r.hero);
+    const back=line?['上一句','line',nav(line-1)]:final?['陣營一覽','map','']:['章節一覽','route',st.route];
+    const artScene=final?'gate':r.cover;
+    show('scene',final?'終幕 ・ 四方歸航':pad(st.no)+'　'+st.name,
+      '<div class="reader '+(final?'holy':r.key)+'"><div class="tableau" style="--vista:url(assets/'+artScene+'.webp)">'+
+      '<span class="marker">'+(final?'星海空港':st.place)+'</span><div class="actor">'+art(face)+'</div></div>'+
+      '<div class="speech" aria-live="polite"><div><b>'+(speaker?G.cards[speaker].name:'星界編年史')+'</b><small>'+(final?'終幕':after?'戰後':'戰前')+'　'+(line+1)+' / '+script.length+'</small></div><p>'+words+'</p></div></div>'+
+      '<div class="row">'+button(...back,false,'secondary')+button(...next)+'</div>'+
+      (!final&&!after?'<div class="readingTools">'+(profile.cleared[i]?button('回顧戰後','after',i,false,'readLink'):'')+(!last?button('跳過對話 ›','loadout',i,false,'readLink'):'')+'</div>':''));
   }
-  function result() {
+  function loadout(i){
+    if(!unlocked(i)||excursion)return;
+    const st=G.stages[i],r=routes[st.route],loan=G.presets[r.preset];
+    const own=G.presets.find(p=>p.deck.join()===profile.deck.join()&&p.support.join()===profile.support.join());
+    const choice=(title,p,borrow)=>button(mini(p.deck[0])+'<span><b>'+title+'</b><span class="sub">'+(p.name||'自訂牌組')+' ・ '+(G.moonLead(p.deck)?'首回合引月':'15 主牌 ＋ 5 支援')+'</span></span>'+icon('go'),borrow?'borrow':'start',i,false,'item '+(borrow?r.key:'selected'));
+    show('loadout','準備對戰','<div class="cast '+r.key+'">'+mini(st.boss?'king':st.pack[0])+'<div><strong>'+pad(st.no)+'　'+st.name+'</strong><p>'+st.place+' ・ '+(st.boss?'蝕日魔王':'敵軍先鋒')+'</p></div></div>'+
+      '<p class="sub">敵方前三張主牌</p><div class="recon">'+st.pack.slice(0,3).map((id,n)=>'<div>'+mini(id)+'<span>'+(n+1)+'　'+G.cards[id].name+'</span></div>').join('')+'</div>'+
+      '<p class="desc">'+(st.boss?'蝕日魔王每 3 回合攻擊全體。先站穩前排，再集中火力。':loan.desc)+'</p>'+
+      (underway()&&!state.result?'<p class="bill">出戰會取代「'+G.stages[state.stage].name+'」目前的戰局。</p>':'')+
+      '<p class="sub">選一套牌組出戰，戰鬥中無法換牌。</p>'+choice('使用我的牌組',own||profile,false)+choice('借用劇情牌組',loan,true)+
+      '<div class="row">'+button('章節一覽','route',st.route,false,'secondary')+'</div>');
+  }
+  function confirmStage(i){
+    if(excursion||!unlocked(i))return;
+    show('confirm','重新挑戰','<p>從「'+G.stages[i].name+'」的第一回合重來。使用'+(state.loan?'本章的劇情牌組':'星港儲存的牌組')+'，已開放的章節不受影響。</p><div class="row">'+button('取消','cancel','',false,'secondary')+button('確定重來',state.loan?'borrow':'start',i)+'</div>');
+  }
+  function start(i,loan=false){
+    if(!unlocked(i)||excursion)return;
+    const st=G.stages[i],p=loan?G.presets[routes[st.route].preset]:profile;
+    state=G.start(i,p.deck,p.support);state.loan=loan;
+    history=[];logs=[];record(st.story);embark();
+    if(st.boss)cue('終章 ・ 蝕日魔王每 3 回合攻擊全體');
+  }
+  function result(){
     if(excursion)return duelResult();
-    const win=state.result==='win', last=state.stage===G.stages.length-1;
+    const i=state.stage,st=G.stages[i],win=state.result==='win';
     const survivors=G.living(state,win?0:1).map(u=>mini(u.id)).join('');
-    const best=profile.best[state.stage];
-    const summary='<div class="survivors">'+survivors+'</div>';
-    show('result',G.stages[state.stage].name,'<div class="center"><h3>'+(win?last?'星界爭霸・全篇通關':'試煉勝利':'試煉失敗')+'</h3>'+summary+'<p>第 '+state.round+' 回合　'+(win?'最佳紀錄 '+best+' 回合':'我方 LP 歸零')+'</p><p class="desc">'+
-      (win?last?'王座守軍潰敗。四方共同封印星門，戰火終於平息。':'已開放「'+G.stages[state.stage+1].name+'」':'試試讓月影騎士站前排，再搭配晨曦祭司。')+
-      '</p></div><div class="row">'+button('再次挑戰','start',state.stage,false,'secondary')+
-      (win&&!last?button('前往下一關','start',state.stage+1):win?button('選擇關卡','map'):button('返回星港','port'))+'</div>');
+    show('result',st.name,'<div class="center"><h3>'+(win?st.boss?'本篇通關':'對戰勝利':'對戰落敗')+'</h3><div class="survivors">'+survivors+'</div><p>第 '+state.round+' 回合　'+state.lp[0]+' － '+state.lp[1]+' LP</p><p class="desc">'+
+      (win?st.boss?routes[st.route].title+' ・ 完':'已開放「'+G.stages[i+1].name+'」':'可換用本章的劇情牌組再戰。')+
+      '</p></div><div class="row">'+button('返回星港','port','',false,'secondary')+(win?button('閱讀後續','after',i):button('再次挑戰','loadout',i))+'</div>');
   }
   function change(fn,label) {
     if(state.control)return;
@@ -838,7 +883,7 @@
     if(!b||busy||b.disabled) return;
     const v=b.dataset.value;
     if(screen!=='port'&&editing.has(b.dataset.do))return;
-    if(state.pvp&&['stage','start','map'].includes(b.dataset.do))return;
+    if(state.pvp&&['stage','start','map','route','resume','after','line','borrow','loadout','finale'].includes(b.dataset.do))return;
     currentOp=[b.dataset.do,v];
     switch(b.dataset.do) {
       case 'enemyInfo':enemyView();break;
@@ -919,7 +964,14 @@
         break;
       }
       case 'apply':if(G.validDeck(draft)&&G.validSupport(backup)){profile.deck=draft.slice();profile.support=backup.slice();if(!underway()&&!state.result)state=G.start(state.stage,profile.deck,profile.support);port();}break;
-      case 'stage':confirmStage(+v);break;
+      case 'resume':if(underway()&&!state.result)embark();break;
+      case 'route':chapters(+v);break;
+      case 'stage':readScene(+v);break;
+      case 'line':{const [i,part,n]=v.split(',');readScene(+i,part,+n);break;}
+      case 'after':readScene(+v,'after');break;
+      case 'finale':readScene(0,'finale');break;
+      case 'loadout':loadout(+v);break;
+      case 'borrow':start(+v,true);break;
       case 'start':start(+v);break;
 
       case 'map':openMap();break;
@@ -954,7 +1006,7 @@
     ['衍生物','由登場被動或主動技特殊召喚。衍生物不發動開場、被動或離場被動，不進墓地，也不扣 LP。'],
     ['陣型','兩軍前排在中央，1～3 為前排、4～6 中排、7～9 後排。行動時點「移動」選擇空格。射程按有人的橫排計算，含自己前方的同伴，空排跳過。'],
     ['行動','結算時依 AG 由高到低，同速隨機決定。普通攻擊從射程內隨機選敵。蒼晶騎士可用 0 SP 指定攻擊。'],
-    ['星月升起','暗系攻擊 +6、速度 +1，含混色。主牌有噬月狼衛或銀夜公女，首回合自動生效。每 3 回合自然升起一次。鎖月與永夜帷幕只延續己方場地，時間取較長，不疊加。點半場上方的星月列查看剩餘時間。'],
+    ['星月升起','暗系攻擊 +6、速度 +1，含混色。主牌有噬月狼衛或銀夜公女，首回合自動升起星月，限 1 回合，不疊加。每 3 回合自然升起一次。鎖月使剩餘時間 +2，永夜帷幕從開牌回合起至少維持 3 回合。點半場上方的星月列查看剩餘時間。'],
     ['英雄開場','每個陣營都有英雄，只有英雄擁有開場技能。每次換回合先結算 SET 魔法，再由存活的英雄依當下 AG 從高到低各發動一次，同速隨機。召喚當下不發動。'],
     ['登場被動','從牌庫召喚時發動一次。換回合、移動與復活都不會重複發動。'],
     ['站位被動','依卡面指定格、橫排或直列發動。移出立即失效，移回即恢復。點卡片查看條件。'],
@@ -962,7 +1014,7 @@
     state.pvp?['連線行動','每個單位各選一次指令。雙方逐一同步行動。']:['自動普攻','剩兩人以上可行動時才顯示。按下後，包含目前單位在內，本回合剩下的我方單位都會依序普攻，不使用主動技。清空敵方後會暫停，讓你決定是否花 SP 直攻。下回合恢復手動。'],
     state.pvp?['私人對戰','每回合輪替部署先後，雙方依序完成部署。單位依速度行動，對戰中離開會中斷連線。']:['增援','電腦也使用 15 張牌和 5 張支援，依關卡策略支付影響力、出牌和復活費用。回溯把敵人放到牌庫底。'],
     ['進度',state.pvp?'私人對戰僅限本次連線。單人劇情的進度會保留。':persistent?'自動儲存。準備時可撤銷操作。每次選擇行動後自動儲存。':'瀏覽器未允許存檔，離開後可能失去進度。']
-  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.6.3</p>');
+  ].map(([k,v])=>'<p class="desc"><b>'+k+'</b>　'+v+'</p>').join('')+'<p class="desc">星界編年史　v0.7.0</p>');
   $('log').onclick=()=>{
     show('log','戰鬥紀錄','<p>敵方牌庫　'+(state.pvp?state.pending.length+' 張':state.pending.map(k=>G.cards[k].name).join('、')||'空')+'</p>'+
       state.grave.map((list,i)=>'<p>'+(i?'敵方':'我方')+'墓地　'+(list.map(k=>G.cards[k]?.name).join('、')||'空')+'</p>').join(''));
@@ -1019,7 +1071,8 @@
   const openingDuration=()=>Math.max(900,1520/profile.rate);
   function showOpening(event,openings){
     const s=event.snapshot,u=s.units.find(x=>x.uid===event.trigger),c=G.info(u);
-    const [name,detail]=G.openings[c.open],box=$('opening');
+    const [name,description]=G.openings[c.open],box=$('opening');
+    const detail=c.open==='moonRush'?(u.moonRush===6?'星月升起　AG +2 ＋ 4 ＝ +6':'本回合 AG +2')+'　速度 '+G.speed(s,u):description;
     $('round').textContent='第 '+s.round+' 回合';
     $('order').innerHTML=openings.map(e=>{
       const hero=s.units.find(x=>x.uid===e.trigger);
@@ -1059,7 +1112,9 @@
     if(event.sync){
       field(s,1);timeline(s);
       const added=G.living(s,1).find(u=>u.born===s.round);
-      if(added) document.querySelector('.unit[data-unit="'+added.uid+'"]')?.classList.add('new');
+      if(added){
+        document.querySelector('.unit[data-unit="'+added.uid+'"]')?.classList.add(added.id==='king'?'arrive':'new');
+      }
     }
     if(event.opening)showOpening(event,openings);
     if(event.from!=null)animateMove(event);
@@ -1146,7 +1201,7 @@
   };
   $('setZone').onclick=zoneInfo;
   if(!logs.length)record(G.stages[state.stage].story);
-  save(); configure(); render(migrated?'已保留通關紀錄，新牌制從本關重開':saved&&!state.result?'已接續上次的戰鬥':null);
+  save(); configure(); render(saved&&!state.result?'已接續上次的戰鬥':null);
   navigate('title');
   if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     navigator.serviceWorker.register('./sw.js').catch(()=>{});

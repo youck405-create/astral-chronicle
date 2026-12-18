@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     a.goto(os.getenv('GAME_URL','http://127.0.0.1:8080/'))
     def tap(s): a.locator(s).first.tap()
     def do(k,v=None): tap(f'[data-do="{k}"]'+('' if v is None else f'[data-value="{v}"]'))
-    def read(): return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v4'))")
+    def read(): return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v5'))")
     def close(): tap('#close')
     assert a.locator('main').is_hidden() and a.locator('#harbor').is_hidden()
     a.wait_for_timeout(400)
@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     do('backList');do('souls');assert a.locator('#content .item').count()==36
     close()
     tap('#private');do('join');close()
-    tap('#depart');assert a.locator('[data-do=stage]').count()==5;do('stage',0)
+    tap('#depart');assert a.locator('[data-do=route]').count()==4;do('route',0);do('stage',0);do('loadout');do('start',0)
     assert not a.locator('main #deck').count()
     assert a.locator('#slots i').count()==5 and a.locator('#slots .next').count()==1
     tap('#meter')
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     tap('#home');assert '續戰' in a.locator('#depart').inner_text()
     tap('#edit');do('presets');do('preset',12);do('apply')
     assert read()['state']==saved and read()['profile']['deck']!=saved['deck']
-    tap('#replay');tap('#splash');tap('#begin');tap('#depart');do('stage',0)
+    tap('#replay');tap('#splash');tap('#begin');tap('#depart');do('resume')
     assert a.locator('#ally .unit').count()==1 and read()['state']==saved
     a.emulate_media(reduced_motion='reduce')
     a.reload();tap('#begin')

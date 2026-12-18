@@ -64,6 +64,51 @@
     bloom.addColorStop(0,'#fff9e8');bloom.addColorStop(.15,'#ffe9aca8');bloom.addColorStop(.5,'#6bcfff5c');bloom.addColorStop(1,'#2789ff00');
     ctx.globalAlpha=1;ctx.fillStyle=bloom;ctx.fillRect(-w,-h,2*w,2*h);ctx.restore();
   }
+  // Four paths are projected from an inclined orbit. The leading stars reach
+  // the gate on the low downbeat, then leave a short expanding ring.
+  const hues=['#ffdc80','#cc9dff','#ff8459','#79eaff'];
+  function crossing(t,w,h){
+    const p=(t-2.38)/3.52;
+    if(p<0||p>1.3)return;
+    const r=Math.min(w,h*.75),cx=w*.5,cy=h*.365;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(-.32);
+    ctx.globalCompositeOperation='lighter';
+    function position(i,u){
+      const a=tau*(i/4+.58*u-.19),z=.26*Math.sin(a)*(1-u);
+      const d=r*(.78-.64*u)*clamp((1-u)*4)/(1+z);
+      return [Math.cos(a)*d,Math.sin(a)*d*.69,1/(1+z)];
+    }
+    if(p<1.15)for(const [i,hue] of hues.entries()){
+      ctx.strokeStyle=hue;
+      const fade=clamp(p*9)*clamp((1.15-p)*7);
+      let [x,y,z]=position(i,p);
+      for(let j=1;j<=26;j++){
+        const [a,b]=position(i,p-j*.008);
+        const f=1-j/27;
+        ctx.globalAlpha=fade*f*f*.82;ctx.lineWidth=.35+2.2*f*z;
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke();
+        if(j%4===0)star(a+Math.sin(i+j)*4,b+Math.cos(j)*5,.85,fade*f,hue);
+        x=a;y=b;
+      }
+      [x,y,z]=position(i,p);
+      const halo=ctx.createRadialGradient(x,y,0,x,y,23*z);
+      halo.addColorStop(0,hue);halo.addColorStop(1,hue+'00');
+      ctx.fillStyle=halo;ctx.globalAlpha=fade*.7;ctx.fillRect(x-34,y-34,68,68);
+      star(x,y,3.1*z,fade,'#fff9db');
+    }
+    if(p>.98){
+      const q=clamp((p-.98)/.32),radius=(.03+.67*(1-(1-q)**2))*r;
+      ctx.globalAlpha=(1-q)**2;
+      ctx.strokeStyle='#ffe5a8';ctx.lineWidth=1.6;
+      for(const k of [.94,1]){ctx.beginPath();ctx.arc(0,0,k*radius,0,tau);ctx.stroke();}
+      for(let i=0;i<24;i++){
+        ctx.rotate(tau/24);
+        star(radius,0,i%3?.93:1.85,(1-q)**2,'#fff4d9');
+      }
+      star(0,0,12*(1-q),1-q,'#ffeeb8');
+    }
+    ctx.restore();
+  }
   function draw(now){
     frame=requestAnimationFrame(draw);
     if(now-last<(mode==='intro'?22:39))return;
@@ -86,6 +131,7 @@
       const s=stars[i],y=(s.y+1-t*(.008+s.d*.017)%1)%1;
       star(w*s.x+Math.sin(t*.6+s.a)*9,h*y,.45+s.z*1.4,.18+.62*Math.sin(t*1.5+s.a)**2,s.z<.5?'#bafaff':'#ffe49b');
     }
+    if(mode==='intro')crossing(t,w,h);
     const p=(t+1.45)%5.6;
     if(p<1.4){
       const x=w*(1.12-.92*p),y=h*(.025+.21*p);
@@ -159,6 +205,11 @@
   run(2.18,[86,81,78,74,76],.36);
   chord(4.06,[43,50,59,66,69],2.4,.19);
   run(4.12,[67,71,74,78,81,83],.28);
+  // Four bell notes follow the traces, resolving on the star gate.
+  [74,78,81,86].forEach((n,i)=>{
+    const t=4.8+i*.27;
+    score.push([t,n,1.35,.048,'sine',.016],[t,n+12,.68,.023,'sine',.009]);
+  });
   chord(5.88,[45,52,57,64,73],1.57,.17);
   run(5.97,[76,81,85,88],.24);
   chord(7.03,[38,50,57,66,74,78],2.6,.21);

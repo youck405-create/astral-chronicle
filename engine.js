@@ -2,8 +2,8 @@
   "use strict";
   const factions={
     holy:['神聖帝國','光','重甲守住前排，靠治療和補充 SP 穩定推進。'],
-    moon:['星月帝國','暗','星月升起時，己方暗系攻擊 +6、AG +1。主牌編入銀夜公女或噬月狼衛，第 1 回合自動引月。其後每逢第 3、6、9… 回合自然升起。'],
-    beast:['獸人部落','火','火影響力高於自身等級時升一階，每次擊倒敵人也升一階。每階攻擊 +4，最多兩階。'],
+    moon:['星月帝國','暗','星月升起時，己方暗系攻擊 +6、AG +1。主牌有銀夜公女或噬月狼衛，首回合自動升起星月，效果不疊加。其後每逢第 3、6、9… 回合自然升起。'],
+    beast:['烈陽部落','火','火影響力高於自身等級時升一階，每次擊倒敵人也升一階。每階攻擊 +4，最多兩階。'],
     crystal:['水晶議會','水','施放魔法時水系攻擊 +3，連續回合施法時改為 +6，當回合有效。']
   };
   const cards={};
@@ -59,7 +59,7 @@
       art:42+Object.keys(magic).length,colors:[faction],need:{[faction]:cost}};
   }
   spell('dawn','晨曦禱歌','holy',1,'我方全體回復 10 HP，獲得 3 SP。');
-  spell('verdict','天秤裁決','holy',4,'指定一名敵方單位直接送墓，可指定英雄。第五關首領「蝕日魔王」免疫。','foe');
+  spell('verdict','天秤裁決','holy',4,'指定一名敵方單位直接送墓，可指定英雄。各篇終章首領「蝕日魔王」免疫。','foe');
   spell('night','永夜帷幕','moon',2,'下回合開牌時，己方「星月升起」持續 3 回合，含開牌回合。暗系攻擊 +6、AG +1。');
   spell('rebirth','靈芯重啟','moon',2,'選擇墓地一名可復活單位，於原位滿血復活。需空位，不觸發登場被動。星月升起時成功復活暗系單位，回復 1 SP。','grave');
   spell('meteor','隕火','beast',2,'指定一名敵人，造成 24 點穿透傷害。','foe');
@@ -110,7 +110,7 @@
   preset('銀月近衛','銀夜公女開局引月，夜羽弓手可狙擊全排，女巫接續星月。','duchess witch archer spy reaper twilight','rush supply flame drain shock');
   preset('蝕月狼群','噬月狼衛開局引月，前排觸發月化。用永夜帷幕或鎖月延續星月。','lycan night witch spy fiend reaper','supply rush drain flame shock');
   preset('魔偶工坊','狼衛開局引月。魔偶少女召喚強化複製體，靈芯重啟復活暗系可回復 SP。','doll rebirth reaper witch mech archer lycan','supply pulse bastion rush flame');
-  preset('紅月夜宴','雙英雄開局引月，效果不疊加。公女犧牲 LP 召喚暗系侍衛。','duchess night spy lycan reaper veil','flame rush supply pulse shock');
+  preset('紅月夜宴','雙英雄共用首回合引月，不疊加。公女犧牲 LP 召喚暗系侍衛。','duchess night spy lycan reaper veil','flame rush supply pulse shock');
   preset('赤旗傭兵團','靠火影響力、戰歌與傭兵王的主動技升階。','chief lion lancer blaze meteor phoenix','rush flame supply slow shock');
   preset('荒原急襲','獵首一次帶兩名斥候，戰歌帶動全軍快攻。','raider sprite fang blaze meteor chief','flame rush pulse supply shock');
   preset('熔岩蕈林','巨靈的 HP 越高，傷害越高。配合祭司治療。','cap fang cleric dawn blaze meteor','bastion pulse supply flame rush');
@@ -135,6 +135,7 @@
     banner:['赤旗號令','本回合我方火系全體攻擊 +2，不疊加。'],
     current:['星潮領航','本回合我方水系 AG +1。剛翻開己方魔法時改為 +2，不疊加。'],
     rush:['先鋒','本回合自身 AG +2。'],
+    moonRush:['月下先鋒','本回合自身 AG +2。開場時若星月升起，額外 AG +4，合計 +6。'],
     guard:['守陣','本回合自身防禦 +2。'],
     rally:['鼓舞','本回合自身攻擊 +3。'],
     repair:['修復','為其他同伴各回復 4 HP。']
@@ -159,7 +160,7 @@
   const actions={
     aim:['指定攻擊',0,'指定射程內一名敵人攻擊，計算防禦。'],
     promote:['軍令',1,'在場火系單位各永久升一階，上限兩階。'],
-    lock:['鎖月',1,'立即使己方「星月升起」，持續至下回合結束。暗系攻擊 +6、AG +1，本回合行動順序不變。'],
+    lock:['鎖月',1,'我方場上星月帝國單位（含混色）各回復 3 HP，AG +1 至下回合結束。己方星月延長 2 回合，未升起時立即升起 2 回合。'],
     feast:['血宴',1,'特殊召喚至多兩名冥夜劍士衍生物，犧牲 1 LP 並觸發支援。衍生物下回合開始行動。'],
     smash:['破甲斬',1,'對射程內指定敵人造成攻擊 +8 的穿透傷害。'],
     mend:['聖療',1,'全體同伴各回復 12 HP。'],
@@ -197,7 +198,7 @@
     veil:[null,'drain','bind'], wyrm:[null,'slow','volley']
   };
   const heroSkills={
-    titan:'sunrise',judge:'repair',duchess:'lunar',lycan:'rush',chief:'banner',lion:'rally',
+    titan:'sunrise',judge:'repair',duchess:'lunar',lycan:'moonRush',chief:'banner',lion:'rally',
     admiral:'current',sage:'repair',twilight:'guard',aurora:'repair',
     owl:'rush',mech:'guard',gun:'rally',whale:'repair'
   };
@@ -209,6 +210,7 @@
   };
   const conditions={hurt:'受傷後存活',hit:'被攻擊受傷後存活',move:'主動移動後',rest:'休息後',spell:'任一方 SET 開牌後'};
   const specials={
+    lycan:{invokeMoon:true},duchess:{invokeMoon:true},
     cleric:{rebirth:true},phoenix:{rebirth:true},
     archer:{rider:true},cavalier:{rider:true},
     titan:{recycle:1},fiend:{recycle:1}
@@ -223,7 +225,6 @@
     c.hero=!!heroSkills[id];
     if(c.hero)c.open=heroSkills[id];
     else if(effect)c.entry=effect;
-    if(c.hero&&c.faction==='moon')c.startMoon=true;
     if(specials[id])c.special=specials[id];
     if(id==='judge'||id==='gun')c.position={axis:'cell',index:id==='judge'?4:7};
     if(id==='raider'||id==='admiral')c.position={axis:'column',index:1};
@@ -243,13 +244,7 @@
     s.sp-=n;s.levels[k]+=n;
     return true;
   }
-  const stages=[
-    {name:'星門試煉',story:'星門重開，四方爭奪通往王座的星鑰。神聖帝國築起盾牆，守軍卻在門下發現了魔物的足跡。',start:['slime','imp'],waves:{4:'bat'}},
-    {name:'暮色林道',story:'獸人部落追著裂爪獸穿過林道。狼群頸上的黑晶，刻著一輪被吞沒的太陽。',start:['wolf','bat'],waves:{2:'imp',4:'wolf'}},
-    {name:'碎星迴廊',story:'水晶議會解開黑晶上的咒文。每次星月升起，王座便從戰場汲取亡魂。',start:['golem','imp'],waves:{2:'bat',3:'wolf',5:'golem'}},
-    {name:'月蝕要塞',story:'星月帝國的密探送來最後一枚星鑰。四方暫時休戰，合力擊退湧出要塞的魔物。',start:['wolf','imp','slime'],waves:{3:'bat',4:'golem',6:'wolf'}},
-    {name:'蝕日王座',story:'蝕日魔王以星鑰為餌，引四方兵戎相見。趁星月升起時反攻，在日蝕中奪回星門。',start:['golem','king'],waves:{3:'imp',5:'bat',7:'wolf'}}
-  ];
+  const {stages}=typeof module==='undefined'?root.Chronicle:require('./chronicle.js');
   const rows=['前排','中排','後排'];
   const cells=Array.from({length:9},(_,i)=>i);
   const row=cell=>Math.floor(cell/3);
@@ -258,7 +253,7 @@
   const at=(s,side,cell)=>living(s,side).find(u=>u.cell===cell);
   const vacant=(s,side,cell)=>cells.includes(cell)&&!at(s,side,cell)&&!down(s,side,cell);
   // The natural cycle is shared. An invoked field lasts only on its owner's half.
-  const moonLead=deck=>deck.find(id=>cards[id].startMoon)||null;
+  const moonLead=deck=>deck.find(id=>cards[id].special?.invokeMoon)||null;
   const moonTurns=(s,side=0)=>Math.max(Number(s.round%3===0),
     ((side?s.enemyNight:s.night)||0)-s.round+1);
   const moon=(s,side=0)=>moonTurns(s,side)>0;
@@ -292,20 +287,14 @@
   for(const [id,[k,n]] of Object.entries(beasts)){
     cards[id].level=n;cards[id].need={[k]:n};
   }
-  const enemyPacks=[
-    'slime slime wind imp slime wolf imp bat meteor wolf bat imp wolf bat meteor',
-    'wolf imp meteor wolf imp blaze bat wolf imp bat meteor bat slime slime slime',
-    'slime wind golem slime dawn golem imp slime bat golem dawn imp bat wolf wolf',
-    'bat wolf imp meteor bat imp wolf blaze bat imp wolf meteor golem golem slime',
-    'bat king imp meteor wolf bat imp blaze bat golem wolf imp golem wolf meteor'
-  ];
   function start(stage=0,deck=presets[0].deck,support=presets[0].support){
     if(!validDeck(deck)||!validSupport(support))throw Error('牌組需要 15 張主牌及 5 張支援');
     const lead=moonLead(deck);
+    const chapter=stages[stage];
     return {stage,round:1,moonLead:lead,enemyMoonLead:null,enemyNight:0,recycled:[{},{}],lpHit:[0,0],sp:5,levels:freshLevels(),next:1,units:[],result:null,
-      lp:[6,6],support:[support.slice(),['supply','slow','flame','pulse','shock']],
+      lp:[6,6],support:[support.slice(),chapter.guards.slice()],
       deck:deck.slice(),played:null,night:lead?1:0,fallen:[],chain:0,spellRound:0,
-      enemySP:5,enemyLevels:freshLevels(),pending:enemyPacks[stage].split(' '),grave:[[],[]],
+      enemySP:5,enemyLevels:freshLevels(),pending:chapter.pack.slice(),grave:[[],[]],
       notes:[],closed:[],set:[null,null],queue:null};
   }
   const occupied=(s,side)=>living(s,side).length+s.closed.filter(u=>u.side===side).length;
@@ -436,7 +425,10 @@
       u.opened=s.round;
       const changes=c.open==='repair'?repair(s,u):[];
       const allies=living(s,u.side);
-      if(c.open==='sunrise'){
+      if(c.open==='moonRush'){
+        // Snapshot the field after SET resolution. A mid-round lock does not replay the opening.
+        u.moonRush=moon(s,u.side)?6:2;
+      }else if(c.open==='sunrise'){
         for(const v of allies)if(v!==u&&row(v.cell)===0)v.dawnGuard=s.round;
       }else if(c.open==='lunar'&&moon(s,u.side))s[u.side?'enemySP':'sp']++;
       else if(c.open==='banner'){
@@ -445,7 +437,7 @@
         for(const v of allies)if(belongs(v,'crystal'))v.current=s.round;
       }
       emit({trigger:u.uid,opening:true,ag,index:index+1,total:line.length,
-        label:c.name+'・開場 '+openings[c.open][0]+' ・ AG '+ag,changes});
+        label:c.name+'・開場 '+openings[c.open][0]+' ・ AG '+ag+(c.open==='moonRush'?' → '+speed(s,u):''),changes});
     }
   }
   const deploy=summon;
@@ -524,6 +516,8 @@
     let ag=info(u).speed+(u.ag||0)+(s.wind===s.round?(u.side===s.windSide?3:-3):0);
     ag-=Number(aura(s,'judge',1-u.side))+2*Number(aura(s,'admiral',1-u.side));
     if(belongs(u,'moon'))ag+=Number(aura(s,'duchess',u.side))+(moon(s,u.side)?u.id==='lycan'&&inPosition(u)?3:1:0);
+    if(timed(s,u,'moonRush'))ag+=u.moonRush??(moon(s,u.side)?6:2);
+    if(u.lockAg)ag+=u.lockAg.filter(until=>until>=s.round).length;
     if(belongs(u,'crystal')&&aura(s,'cavalier',u.side))ag++;
     if(u.current===s.round)ag+=chain(s,u.side)?2:1;
     if(belongs(u,'beast')&&aura(s,'raider',u.side))ag++;
@@ -656,8 +650,16 @@
     if(key==='promote'){
       for(const ally of living(s,0))rankUp(ally,[]);
     }else if(key==='lock'){
-      invokeMoon(s,u.side,2,'lock');
-      tags.push('星月升起');
+      const duration=moonTurns(s,u.side)+2;
+      invokeMoon(s,u.side,duration,'lock');
+      for(const v of living(s,u.side)){
+        if(!belongs(v,'moon'))continue;
+        v.lockAg=(v.lockAg||[]).filter(until=>until>=s.round);
+        v.lockAg.push(s.round+1);
+        const delta=Math.min(3,info(v).hp-v.hp);
+        if(delta){v.hp+=delta;changes.push({uid:v.uid,delta});}
+      }
+      tags.push('暗系 AG +1','星月 +2 回合');
     }
     else if(key==='feast'){
       escort(s,'reaper',2);

@@ -1,8 +1,8 @@
 // Only cache this game's own release. Keep other apps on the same Pages origin intact.
 const prefix='astral-chronicle-';
-const version=prefix+'0.6.3';
-const files=['./','index.html','engine.js?v=063','game.js?v=063','style.css?v=063',
-  'duel.js?v=063','peer.js?v=063','voyage.js?v=063','harbor.css?v=063','assets/gate.webp','assets/port.webp','assets/knight.webp',
+const version=prefix+'0.7.0';
+const files=['./','index.html','chronicle.js?v=070','engine.js?v=070','game.js?v=070','style.css?v=070',
+  'duel.js?v=070','peer.js?v=070','voyage.js?v=070','harbor.css?v=070','assets/gate.webp','assets/port.webp','assets/knight.webp',
   'assets/cards.webp','assets/empires.webp','assets/conflux.webp','assets/arcana.webp','assets/legends.webp','assets/sky.webp','manifest.webmanifest','sigil.svg'];
 const urls=files.map(f=>new URL(f,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{

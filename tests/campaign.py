@@ -12,7 +12,7 @@ with sync_playwright() as p:
     a.goto(os.getenv('GAME_URL','http://127.0.0.1:8080/'))
     def tap(sel): a.locator(sel).first.tap()
     def do(name,v=None): tap(f'[data-do="{name}"]'+('' if v is None else f'[data-value="{v}"]'))
-    def read(): return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v4'))")
+    def read(): return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v5'))")
     def state(): return read()['state']
     def snap(n):
         if os.getenv('SCREENSHOTS'):
@@ -33,13 +33,18 @@ with sync_playwright() as p:
     def check():
         assert not errors,errors
         assert a.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("#go").getBoundingClientRect().bottom<=innerHeight')
+    def enter_chapter():
+        tap('#depart')
+        if a.locator('[data-do=resume]').count(): do('resume')
+        else:
+            do('route',0);do('stage',0);do('loadout');do('start',0)
     def restart():
-        tap('#depart');do('stage',state()['stage'])
+        enter_chapter()
         tap('#reset');do('start',state()['stage'])
     def enter():
         if a.locator('#begin').is_disabled(): tap('#splash')
         tap('#begin')
-        tap('#depart');do('stage',state()['stage'])
+        enter_chapter()
         assert a.locator('main').is_visible()
     enter()
     for w,h in [(320,640),(393,852),(412,915),(1280,860),(360,684),(360,780)]:
@@ -132,7 +137,7 @@ with sync_playwright() as p:
     a.set_viewport_size({'width':360,'height':780})
     # A range-one rear unit behind allies can spend 1 SP to attack LP across an empty field.
     a.evaluate('''()=>{
-      const key='astral.campaign.v4',data=JSON.parse(localStorage.getItem(key)),G=Astral;
+      const key='astral.campaign.v5',data=JSON.parse(localStorage.getItem(key)),G=Astral;
       const s=G.start();s.pending=[];s.deck=['mech','owl'];s.sp=4;
       const rear=G.deploy(s,'mech',8);s.played=null;
       const front=G.deploy(s,'owl',1);front.hp=5;
@@ -158,7 +163,7 @@ with sync_playwright() as p:
     tap('[data-card=sprite]');do('fund');do('summon','sprite,1')
     assert state()['sp']==1 and state()['levels']['beast']==2
     tap('#meter');tap('#close')
-    tap('#map');assert a.locator('[data-do=stage]:disabled').count()==4
+    tap('#map');do('route',0);assert a.locator('[data-do=stage]:disabled').count()==9
     tap('#close')
     a.evaluate('navigator.serviceWorker.ready.then(()=>true)')
     ctx.set_offline(True);a.reload();enter()
@@ -166,11 +171,11 @@ with sync_playwright() as p:
     assert a.evaluate('caches.match(new URL("assets/legends.webp",location.href)).then(r=>!!r)')
     ctx.set_offline(False)
     print('Mobile controls, deck editor, skills, simultaneous reveal and offline checks OK',flush=True)
-    a.evaluate("""localStorage.removeItem('astral.campaign.v4');
+    a.evaluate("""localStorage.removeItem('astral.campaign.v5');
         localStorage.setItem('astral.campaign.v3',JSON.stringify({profile:{deck:['knight','mage','cleric','sprite'],best:{0:8},rate:3},state:{round:3,stage:1}}))""")
     a.reload();enter()
-    assert len(state()['deck'])==15 and state()['stage']==1 and state()['round']==1 and read()['profile']['best']['0']==8
-    tap('#map');do('stage',0);do('start',0)
+    assert len(state()['deck'])==15 and state()['stage']==0 and state()['round']==1 and read()['profile']['cleared']=={}
+    assert not a.evaluate("localStorage.getItem('astral.campaign.v3')") and read()['profile']['rate']==3
     sample(0)
     # Shorten only presentation delays. Play a complete stage using on-screen buttons.
     a.evaluate('''const realTimer=window.setTimeout;window.setTimeout=(f,t,...args)=>realTimer(f,Math.min(t,8),...args)''')
@@ -184,7 +189,7 @@ with sync_playwright() as p:
             assert state()['sp']==before['sp']-cost and len(state()['deck'])==len(before['deck'])-1
             revived=True
         move=a.evaluate("""()=>{
-          const G=window.Astral,s=JSON.parse(localStorage.getItem('astral.campaign.v4')).state;
+          const G=window.Astral,s=JSON.parse(localStorage.getItem('astral.campaign.v5')).state;
           const id=s.deck.find(id=>!G.blocked(s,id)&&G.quote(s,id).cost<=s.sp);
           if(!id)return null;
           return [id,G.quote(s,id).fee,!!G.cards[id].spell,(G.cards[id].range<2?[1,0,2,3,4,5,6,7,8]:[4,3,5,7,6,8,0,1,2]).find(i=>G.vacant(s,0,i))];
@@ -197,8 +202,8 @@ with sync_playwright() as p:
             else: do('summon',f'{id},{cell}')
         if not state()['result']: step()
         while state()['queue']:step()
-    assert state()['result']=='win' and read()['profile']['best']['0']>0,state()
-    do('start',1);assert state()['stage']==1 and len(state()['deck'])==15
+    assert state()['result']=='win' and read()['profile']['cleared']['0'],state()
+    do('after');do('stage',1);do('loadout');do('start',1);assert state()['stage']==1 and len(state()['deck'])==15
     check()
     print('Migration, win and next chapter OK. Revival played:',revived)
     b.close()

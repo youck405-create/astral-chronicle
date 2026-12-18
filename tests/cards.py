@@ -12,7 +12,7 @@ with sync_playwright() as p:
     def do(k,v=None):tap(f'[data-do="{k}"]'+('' if v is None else f'[data-value="{v}"]'))
     def snap(n):
         if os.getenv('SCREENSHOTS'):a.screenshot(path=os.path.join(os.getenv('SCREENSHOTS'),n+'.png'))
-    def read():return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v4'))")
+    def read():return a.evaluate("JSON.parse(localStorage.getItem('astral.campaign.v5'))")
     tap('#begin');tap('#edit');do('atlas');snap('codex')
     do('peek','atlas,titan')
     assert a.locator('.costLine').text_content().replace(' ','')=='影響力：光5消耗：SP5'
@@ -28,12 +28,12 @@ with sync_playwright() as p:
     snap('verdict');do('backList');do('peek','atlas,titan');do('assign','titan');snap('assign')
     do('sub','1,titan');do('apply')
     assert read()['profile']['support'][1]=='titan'
-    tap('#depart');do('stage',0);tap('#note')
+    tap('#depart');do('route',0);do('stage',0);do('loadout');do('start',0);tap('#note')
     assert '日輪巨神' in a.locator('#content').inner_text()
     tap('#close')
     def scene(id):
         a.evaluate("""id=>{
-          const key='astral.campaign.v4',data=JSON.parse(localStorage.getItem(key)),G=Astral;
+          const key='astral.campaign.v5',data=JSON.parse(localStorage.getItem(key)),G=Astral;
           const s=G.start();s.pending=[];s.deck=[id,id];s.sp=10;s.levels={holy:5,moon:5,beast:5,crystal:5};
           const u=G.deploy(s,id,6);s.round=2;s.played=null;s.sp=0;
           if(id==='cleric'){s.units=[];s.closed=[{id,uid:u.uid,side:0,cell:6,round:1}];}
@@ -43,7 +43,7 @@ with sync_playwright() as p:
           }
           data.state=s;data.history=[];data.profile.rate=3;localStorage.setItem(key,JSON.stringify(data));
         }""",id)
-        a.reload();tap('#begin');tap('#depart');do('stage',0)
+        a.reload();tap('#begin');tap('#depart');do('resume')
     scene('marshal')
     assert a.locator('.commands button').count()==3
     snap('marshal')
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     scene('archer');tap('[data-attack]');a.locator('[data-do=hold]').wait_for()
     snap('ride')
     assert not a.locator('[data-attack]').count() and not a.locator('[data-do=activate]').count()
-    a.reload();tap('#begin');tap('#depart');do('stage',0)
+    a.reload();tap('#begin');tap('#depart');do('resume')
     do('relocate');do('move','1,4')
     a.wait_for_function("document.getElementById('round').textContent.includes('3')")
     assert read()['state']['units'][0]['cell']==4 and not read()['state'].get('ride')

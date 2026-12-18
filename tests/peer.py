@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     def tap(p,s): p.locator(s).first.tap()
     def do(p,k,v=None): tap(p,f'[data-do="{k}"]'+('' if v is None else f'[data-value="{v}"]'))
     def play(p):
-        return p.evaluate("localStorage.getItem('astral.campaign.v4')")
+        return p.evaluate("localStorage.getItem('astral.campaign.v5')")
     errors=[]
     def page():
         p=browser.new_page(viewport={'width':360,'height':780},is_mobile=True,has_touch=True,reduced_motion='reduce')

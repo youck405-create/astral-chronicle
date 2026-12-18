@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b1327">
-  <meta name="description" content="星界編年史，星界爭霸篇，四大陣營的九宮格卡牌戰鬥。搭配 15 張主牌和 5 張支援，穿越星門，挑戰蝕日魔王。">
+  <meta name="description" content="星界編年史，失落的一日，四大陣營四十章的九宮格卡牌戰鬥。搭配 15 張主牌和 5 張支援，穿越星門，挑戰蝕日魔王。">
   <title>星界編年史｜Astral Chronicle</title>
   <link rel="icon" href="sigil.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=063">
-  <link rel="stylesheet" href="harbor.css?v=063">
+  <link rel="stylesheet" href="style.css?v=070">
+  <link rel="stylesheet" href="harbor.css?v=070">
   <link rel="preload" href="assets/gate.webp" as="image">
   <link rel="preload" href="assets/port.webp" as="image">
   <link rel="preload" href="assets/knight.webp" as="image">
@@ -19,6 +19,10 @@
     <div class="view" aria-hidden="true"><div class="havenArt"></div><div class="cityArt"></div><div class="heroArt"></div></div>
     <canvas id="flight" aria-hidden="true"></canvas>
     <section id="splash" aria-label="星界編年史">
+      <div class="overture" aria-hidden="true">
+        <div><small>星曆　七一二年</small>六月十三日，從曆書上消失了。</div>
+        <div><small>第一卷　失落的一日</small>四方的船，在同一夜駛向星門。</div>
+      </div>
       <button id="unmute" hidden>♫　開啟配樂</button>
       <div class="wordmark"><div class="seal"><img src="sigil.svg" alt=""></div>
         <h1>星界編年史</h1><p>ASTRAL CHRONICLE</p>
@@ -53,7 +57,7 @@
       <button id="help" aria-label="玩法說明"></button>
     </header>
     <section class="title">
-      <button id="map">關卡</button>
+      <button id="map">選章</button>
       <div><small id="stage"></small><h2 id="chapter"></h2></div>
       <button id="reset">重來</button>
     </section>
@@ -110,10 +114,11 @@
     </div>
   </dialog>
   <noscript>請啟用 JavaScript 來遊玩星界編年史。</noscript>
-  <script src="engine.js?v=063"></script>
-  <script src="voyage.js?v=063"></script>
-  <script src="duel.js?v=063"></script>
-  <script src="peer.js?v=063"></script>
-  <script src="game.js?v=063"></script>
+  <script src="chronicle.js?v=070"></script>
+  <script src="engine.js?v=070"></script>
+  <script src="voyage.js?v=070"></script>
+  <script src="duel.js?v=070"></script>
+  <script src="peer.js?v=070"></script>
+  <script src="game.js?v=070"></script>
 </body>
 </html>

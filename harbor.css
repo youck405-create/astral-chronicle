@@ -200,3 +200,71 @@ body:not([data-screen=battle]) .sky{background:linear-gradient(#020c1da6,#02091e
 #panel[data-page=card] .identity{margin-bottom:9px}
 #panel[data-page=card] .book [data-kind]{padding-block:6px;line-height:1.5}
 #panel[data-page=card] .book{margin-bottom:7px}
+
+/* Archive, cast and scene reader */
+#panel:is([data-page=routes],[data-page=chapters],[data-page=scene],[data-page=loadout]){
+  width:min(95vw,490px);max-height:94dvh;background:radial-gradient(100% 55% at 100% 0,#2038588a,transparent),#09162bf5;
+  border-color:#e8c98b9e;scrollbar-width:thin
+}
+.volume,.tableau,.routecard,.cast{position:relative;overflow:hidden;isolation:isolate;border:1px solid #ceb7847d;border-radius:9px}
+.volume{background:linear-gradient(90deg,#081029f7,#06122e4d),url(assets/gate.webp) 50% 36%/cover;padding:14px;margin-bottom:10px}
+.volume small,.routecard small,.speech small{font-family:var(--serif);letter-spacing:.1em;font-size:12px}
+.volume strong,.routecard strong,.cast strong{font:700 21px/1.6 var(--serif);letter-spacing:.05em;color:#fff2d6;display:block}
+.volume strong{font-size:26px;letter-spacing:.13em}
+.volume b{position:absolute;right:12px;top:12px;color:var(--gold);font:600 16px Georgia;text-shadow:0 2px 3px black}
+.volume p{color:#e8f4ff;text-shadow:0 1px 4px black;font-size:13px}
+.routes{display:grid;gap:9px;margin:10px auto}
+.routecard{display:grid;grid-template-columns:30% 1fr auto;align-items:center;text-align:left;height:clamp(82px,12.5svh,111px);width:100%;border-color:color-mix(in srgb,var(--accent),transparent 55%);background:linear-gradient(110deg,#162848,#0a1429)}
+.routecard::before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent,var(--accent) 38%,transparent);opacity:.18;z-index:-1}
+.routecard small,.routecard svg,.cast strong,.chapterRow.current em,.speech b{color:var(--accent)}
+.routecard svg{margin-right:6px}
+.routecard em,.chapterRow em{font:600 13px Georgia;letter-spacing:.08em;color:#dae9ff}
+.figure{position:relative;align-self:stretch;mask-image:linear-gradient(90deg,black 64%,transparent)}
+.figure .art::before{top:21%;transform:translateY(-21%)}
+.routecard strong{font-size:clamp(17px,5.6vw,22px)}
+.routecard small{letter-spacing:.04em;font-size:clamp(10px,3.2vw,13px)}
+.endnote{text-align:center;font-size:12px}
+.cast{display:flex;align-items:center;gap:12px;padding:9px;margin:0 0 12px;background:#0f2141}
+.cast .mini{flex:none;width:22%;border:1px solid var(--accent)}
+.cast p{font-size:13px;line-height:1.5}
+.chapterRow{width:100%;min-height:44px;border-bottom:1px solid #b3c6e32f;display:flex;align-items:center;padding:0 8px;gap:10px}
+.chapterRow b{flex:1;text-align:left;letter-spacing:.04em;font:600 16px var(--serif)}
+.chapterRow:disabled{color:#8b9db6}
+.chapterRow span{font-size:12px}
+.chapterRow svg{width:16px}
+.chapterRow.current{background:linear-gradient(90deg,color-mix(in srgb,var(--accent),transparent 78%),#35578328);box-shadow:inset 3px 0 var(--accent);color:#fff3c8}
+.tableau{height:clamp(155px,39dvh,360px);background:linear-gradient(#061a3900 47%,#060e24b8),var(--vista) center 35%/cover;border-radius:9px 9px 0 0;border-bottom:0;display:grid;place-items:end center}
+.marker{position:absolute;left:0;top:14px;background:linear-gradient(100deg,#071226f5,#151d39cc);color:#fae2af;font:600 13px var(--serif);border:1px solid #e2c58a9e;border-left:0;padding:6px 12px;letter-spacing:.12em;z-index:2}
+.actor{height:89%;aspect-ratio:3/4;position:relative;border:1px solid var(--accent);box-shadow:0 0 0 4px #051430bf,0 0 32px #07132aeb;border-radius:50% 50% 3px 3px/36% 36% 3px 3px;mask-image:linear-gradient(black 78%,transparent)}
+.speech{padding:14px 13px;min-height:157px;background:linear-gradient(#0b152b,#122446);border:1px solid #ceb78480;border-top-color:var(--accent);border-radius:0 0 9px 9px}
+.speech>div{display:flex;align-items:center;justify-content:space-between;font:700 17px var(--serif);margin-bottom:8px}
+.speech p{font:500 clamp(15px,4.4vw,18px)/1.75 var(--serif);color:#f8f8ff;white-space:pre-line}
+.readingTools{display:flex;justify-content:space-around}
+.readLink{font-size:14px;min-height:42px;color:#cfddf6}
+.reader.beast .tableau::before,.reader.crystal .tableau::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(145deg,#d4411a99,#73200077);mix-blend-mode:color}
+.reader.crystal .tableau::before{background:#008fcaad}
+.recon{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;margin:6px 0}
+.recon>div{display:grid;justify-items:center;gap:3px;background:#050e2069;border:1px solid #9fb5cc30;border-radius:6px;padding:6px 0;color:#ffdfa0;font-size:clamp(11px,3.2vw,13px)}
+.recon .mini{width:42px;aspect-ratio:1}
+[data-page=loadout] .desc{margin-bottom:10px}
+[data-page=loadout] .item{padding:10px}
+@media(prefers-reduced-motion:no-preference){
+  .actor{animation:appearCast .38s ease-out both}
+  .speech p{animation:appearCast .23s ease-out both}
+  @keyframes appearCast{from{opacity:.2;transform:translateY(7px)}}
+}
+@media(max-width:355px){
+  #panel:is([data-page=routes],[data-page=chapters],[data-page=scene],[data-page=loadout]) .sheet{padding:10px}
+  .volume p{font-size:12px}.volume b{font-size:14px}
+  .chapterRow b{font-size:15px}
+}
+
+.overture{display:none;pointer-events:none}
+.journey .overture{display:block;position:absolute;inset:0;color:#fff9e9;text-align:center;text-shadow:0 2px 5px #01081e,0 0 16px #06142e;background:linear-gradient(transparent 59%,#060e27ae 80%,#060b20c2)}
+.overture>div{position:absolute;bottom:18%;width:100%;padding:6px;font:600 clamp(15px,4.45vw,23px)/1.5 var(--serif);letter-spacing:.05em;animation:caption 2.7s 1.78s both}
+.overture>div+div{animation-delay:4.55s;animation-duration:2.98s}
+.overture small{color:#ffe4a3;display:flex;align-items:center;justify-content:center;gap:12px;font:600 clamp(11px,3.25vw,15px)/2.2 var(--serif);letter-spacing:.24em}
+.overture small::before,.overture small::after{content:"";width:15%;height:1px;background:linear-gradient(90deg,transparent,#efc578)}
+.overture small::after{transform:rotate(180deg)}
+@keyframes caption{0%{opacity:0;transform:translateY(8px)}18%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-5px)}}
+@media(max-width:365px){.title h2{font-size:clamp(16px,5.25vw,19px);letter-spacing:.06em}}
